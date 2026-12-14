@@ -2,7 +2,7 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>動物園知識探險｜3D 集章遊戲</title>
 
 <script src="libraries/p5.min.js"></script>
@@ -315,10 +315,32 @@ progress {
 #log b{color:#116b96}#log small{display:block;color:#96600e;background:#fff6db;padding:1px 5px;border-radius:5px}
 #send{display:flex;gap:5px}#hud #msg{flex:1;min-width:0;width:0;padding:8px;border:1px solid #cfdee5;border-radius:8px;font-size:13px;margin:0}
 #hud #send button{background:#137ba6;color:white}#hud #teacher{background:#fff0ed;color:#b34232;display:block;margin-left:auto}
-@media(max-width:630px),(max-height:460px){
-#hud section{width:46vw;padding:7px;max-height:36vh;overflow:auto}#mission,#info{top:6px}#mission,#hud #chat{left:6px}#board,#info{right:6px}
-#hud #chat{bottom:6px;width:calc(100vw - 12px);max-width:none;max-height:47vh}#board{bottom:calc(47vh + 12px);max-height:15vh}
-#hud header,#hud #toggle{font-size:12px}#hud button,#hud header b{font-size:10px;padding:4px}#stampList{gap:1px;margin:5px 0}.symbol{width:20px;line-height:16px;font-size:11px}#status,footer{display:none}#scores{margin:2px 0;min-height:0;font-size:11px}#log{height:15vh;margin:4px 0}#hud #msg{font-size:16px}
+#dock,#stick{display:none}
+#playerName{overflow-wrap:anywhere}
+@media(max-width:760px),(max-height:540px),(pointer:coarse){
+:root{--l:max(10px,env(safe-area-inset-left));--r:max(10px,env(safe-area-inset-right));--t:max(10px,env(safe-area-inset-top));--b:max(12px,env(safe-area-inset-bottom))}
+.card{max-height:calc(100dvh - var(--t) - var(--b));padding:16px;overscroll-behavior:contain}
+#form input[type=text],#hud #msg{font-size:16px}
+#form h1{margin:0;font-size:23px}
+#hud #mission{top:var(--t);left:var(--l);width:min(218px,62vw);padding:9px 12px}
+#mission header{font-size:13px}#stampList{margin:5px 0;gap:2px}
+.symbol{width:24px;line-height:20px;font-size:12px}
+#status,footer{display:none}
+#dock{display:flex;position:fixed;z-index:15;right:var(--r);top:var(--t);flex-direction:column;gap:6px}
+#hud #dock button{border-radius:14px;background:#fffefa;color:#164d40;font-weight:bold;min-width:54px;min-height:44px;box-shadow:0 3px 12px #173a4126;font-size:14px}
+#hud #dock button[aria-pressed=true]{background:#165e50;color:white}
+#hud #dock button.unread:after{content:"";display:inline-block;width:7px;height:7px;background:#f88828;border-radius:50%;margin-left:3px}
+#hud #info,#hud #board,#hud #chat{display:none;left:auto;right:calc(var(--r) + 62px);top:var(--t);bottom:auto;max-height:calc(100dvh - var(--t) - var(--b));overflow:auto;width:min(320px,100vw - var(--l) - var(--r) - 64px);z-index:14}
+#hud section.open:is(#chat,#info,#board){display:block}
+#hud section button{min-height:40px}#hud #toggle{pointer-events:none;font-size:13px}
+#log{height:clamp(54px,24dvh,210px)}#scores{max-height:42dvh}
+#hud #chat:focus-within{top:calc(var(--offset,0px) + 5px);max-height:calc(var(--vh,100dvh) - 10px)}
+#chat:focus-within #log{height:clamp(42px,var(--vh,100dvh) - 154px,180px)}
+#stick{display:grid;place-items:center;position:fixed;left:var(--l);bottom:var(--b);z-index:13;width:clamp(96px,28vmin,132px);aspect-ratio:1;border-radius:50%;background:#123e4466;border:2px solid #ffffffcc;touch-action:none;user-select:none;-webkit-user-select:none}
+#stick i{width:44%;aspect-ratio:1;border-radius:50%;background:#fff;box-shadow:0 3px 9px #18384355;border:5px solid #c1eadf;pointer-events:none}
+#stick:before{content:'✥';position:absolute;color:white;font-size:76px;opacity:.55}
+#hud:has(section.open) #mission{visibility:hidden}
+#hud:has(#chat.open) #stick{display:none}
 }
 </style>
 </head>
@@ -385,7 +407,7 @@ progress {
   </small>
 
   <small>
-    方向鍵移動／滑鼠點擊尋路／拖曳旋轉／滾輪縮放
+    搖桿或方向鍵移動，點地面前往。拖曳旋轉，雙指或滾輪縮放。
   </small>
 
 </form>
@@ -397,6 +419,8 @@ progress {
 ============================== -->
 
 <div id="hud" hidden>
+<nav id="dock" aria-label="遊戲選單"><button data-tab="info">角色</button><button data-tab="chat">聊天</button><button data-tab="board">排行</button></nav>
+<div id="stick" aria-label="移動搖桿"><i></i></div>
 <section id="mission"><header>動物園集章挑戰<b id="stampCount"></b></header>
 <progress id="stampBar" hidden max="6"></progress><div id="stampList"></div>
 <footer>首次答對 <b id="first">0</b> 題　·　方向鍵移動</footer><p id="status"></p></section>
@@ -1073,7 +1097,8 @@ function buildMap() {
 
   sun.castShadow=true;
 
-  sun.shadow.mapSize.set(2048,2048);
+  const resolution=matchMedia("(pointer:coarse)").matches?1024:2048;
+  sun.shadow.mapSize.set(resolution,resolution);
 
   Object.assign(sun.shadow.camera,{
     left:-82,
@@ -3130,6 +3155,7 @@ function checkStamps() {
 // ==============================
 
 function openQuiz(s) {
+  panel("");
 
   quizOpen=true;
 
@@ -3335,6 +3361,7 @@ function line(name,message){ // 加入一行純文字
   const log=$('log'),row=document.createElement(name?'div':'small'); // 分開通知與發言
   if(name){const b=document.createElement('b');b.textContent=name+'　';row.append(b)} // 安全顯示暱稱
   row.append(document.createTextNode(message)); // 避免執行使用者輸入的標籤
+  if(name&&!$('chat').classList.contains('open'))tabs[1].classList.add('unread');
   log.append(row); // 加到最下方
   while(log.childElementCount>100)log.firstChild.remove(); // 最多保留一百行
   log.scrollTop=log.scrollHeight; // 自動捲到最新訊息
@@ -3557,11 +3584,11 @@ function updatePlayer(dt) {
   let moving=false;
 
   const forward=
-    Number(keys.has("ArrowUp"))-
+    joyY+Number(keys.has("ArrowUp"))-
     Number(keys.has("ArrowDown"));
 
   const right=
-    Number(keys.has("ArrowRight"))-
+    joyX+Number(keys.has("ArrowRight"))-
     Number(keys.has("ArrowLeft"));
 
   retry=Math.max(0,retry-dt);
@@ -3627,7 +3654,7 @@ function updatePlayer(dt) {
         stopRoute();
 
         $("status").textContent=
-          "道路暫時擁擠，請改用方向鍵。";
+          "道路暫時擁擠，請使用搖桿或方向鍵。";
 
       }
 
@@ -3724,7 +3751,51 @@ function updatePlayer(dt) {
 // 三十、滑鼠與鍵盤操作
 // ==============================
 
+const pad=$('stick'),tabs=[...$('dock').children]; // 觸控選單
+let finger=null,joyX=0,joyY=0; // 搖桿輸入
+function releasePad(){ // 手指離開時停止
+  finger=null;joyX=joyY=0;pad.firstChild.style.transform='';
+}
+function steer(e){ // 將搖桿轉換成相機相對方向
+  if(e.pointerId!==finger)return;
+  const b=pad.getBoundingClientRect(),x=e.clientX-b.left-b.width/2,y=e.clientY-b.top-b.height/2;
+  const d=Math.hypot(x,y),r=b.width*.28,k=r/Math.max(d,r);
+  joyX=d>8?x/d:0;joyY=d>8?-y/d:0;
+  pad.firstChild.style.transform='translate('+x*k+'px,'+y*k+'px)';
+}
+pad.onpointerdown=e=>{if(finger!==null||quizOpen)return;finger=e.pointerId;pad.setPointerCapture(finger);stopRoute();steer(e)};
+pad.onpointermove=steer;
+for(const type of ['pointerup','pointercancel','lostpointercapture'])pad.addEventListener(type,e=>{if(e.pointerId===finger)releasePad()});
+window.addEventListener('blur',releasePad);
+function panel(id){ // 再按一次收合
+  releasePad();
+  for(const t of tabs){
+    const show=id===t.dataset.tab;
+    $(t.dataset.tab).classList.toggle('open',show);
+    t.setAttribute('aria-pressed',String(show));
+    if(show)t.classList.remove('unread');
+  }
+  if(id==='chat'){
+    if($('chatBody').hidden)$('toggle').click();
+    $('log').scrollTop=$('log').scrollHeight;
+  }else $('msg').blur();
+}
+for(const t of tabs)t.onclick=()=>panel($(t.dataset.tab).classList.contains('open')?'':t.dataset.tab);
+for(const id of ['follow','overview','reset'])$(id).addEventListener('click',()=>panel(''));
+function viewport(){ // 配合手機鍵盤的可視高度
+  const v=window.visualViewport;
+  if(v){document.documentElement.style.setProperty('--vh',v.height+'px');document.documentElement.style.setProperty('--offset',v.offsetTop+'px')}
+}
+window.visualViewport?.addEventListener('resize',viewport);
+window.visualViewport?.addEventListener('scroll',viewport);
+viewport();
 function controls(canvas) {
+  const fingers=new Map(); // 追蹤雙指間距
+  let gap=0;
+  const span=()=>{const [a,b]=[...fingers.values()];return Math.max(1,Math.hypot(a.x-b.x,a.y-b.y))};
+  function lift(e){fingers.delete(e.pointerId);if(fingers.size<2)gap=0}
+  for(const event of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(event,lift);
+
 
   let down=null;
   let lastX=0;
@@ -3742,20 +3813,24 @@ function controls(canvas) {
 
     if(e.button!==0||quizOpen)return;
 
+    if(tabs.some(t=>t.getAttribute("aria-pressed")==="true")){panel("");return}
+    canvas.setPointerCapture(e.pointerId);
+    fingers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    if(fingers.size>=2){down=null;gap=span();return}
     down={x:e.clientX,y:e.clientY};
 
     lastX=e.clientX;
 
     drag=false;
 
-    canvas.setPointerCapture(e.pointerId);
-
   });
 
   canvas.addEventListener("pointermove",e=>{
 
+    if(!fingers.has(e.pointerId))return;
+    fingers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    if(fingers.size>=2){const next=span();zoom=Math.max(12,Math.min(330,zoom*gap/next));gap=next;return}
     if(!down)return;
-
     if(Math.hypot(
       e.clientX-down.x,
       e.clientY-down.y
@@ -4124,6 +4199,7 @@ function windowResized(p) {
 
   if(!renderer)return;
 
+  releasePad();
   camera.aspect=p.windowWidth/p.windowHeight;
 
   camera.updateProjectionMatrix();
