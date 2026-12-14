@@ -1,0 +1,4166 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>動物園知識探險｜3D 集章遊戲</title>
+
+<script src="libraries/p5.min.js"></script>
+<script src="libraries/three.min.js"></script>
+
+<style>
+
+/* ==============================
+   網頁基本設定
+============================== */
+
+* {
+  box-sizing: border-box;
+}
+
+html, body {
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #bfe8f7;
+  font-family: "PingFang TC", "Microsoft JhengHei", sans-serif;
+}
+
+canvas {
+  display: block;
+  touch-action: none;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+/* ==============================
+   角色設定介面
+============================== */
+
+#menu, #quiz, #complete {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  background: rgba(22,48,37,.55);
+  backdrop-filter: blur(5px);
+}
+
+.card {
+  width: min(440px,92vw);
+  max-height: 95vh;
+  overflow: auto;
+  padding: 28px;
+  border-radius: 24px;
+  background: #fffdf5;
+  color: #294b3d;
+  box-shadow: 0 15px 60px #0003;
+}
+
+.subtitle {
+  font-size: 11px;
+  letter-spacing: 3px;
+  color: #6c897b;
+  font-weight: bold;
+}
+
+h1 {
+  font-size: 28px;
+  margin: 12px 0;
+}
+
+h2 {
+  margin: 10px 0;
+}
+
+p {
+  font-size: 14px;
+  line-height: 1.7;
+}
+
+label {
+  display: block;
+  margin: 12px 0;
+  font-size: 14px;
+  font-weight: bold;
+}
+
+input[type=text],
+input[type=color] {
+  display: block;
+  width: 100%;
+  margin-top: 8px;
+  padding: 10px;
+  border: 1px solid #c2d2c7;
+  border-radius: 10px;
+  background: white;
+  font: inherit;
+}
+
+input[type=color] {
+  height: 42px;
+  padding: 4px;
+}
+
+.colors {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 15px;
+}
+
+.check {
+  background: #edf3e9;
+  border-radius: 10px;
+  padding: 10px;
+}
+
+input[type=checkbox] {
+  accent-color: #39835b;
+}
+
+button {
+  border: 0;
+  border-radius: 10px;
+  background: #39835b;
+  color: white;
+  font: inherit;
+  font-weight: bold;
+  padding: 12px;
+  cursor: pointer;
+}
+
+button:hover {
+  background: #286344;
+}
+
+button:disabled {
+  opacity: .5;
+  cursor: default;
+}
+
+.fullButton {
+  width: 100%;
+  margin-top: 12px;
+}
+
+small {
+  display: block;
+  line-height: 1.7;
+  font-size: 12px;
+  color: #718477;
+}
+
+/* ==============================
+   左上角集章進度
+============================== */
+
+#hud {max-height:calc(100vh - 28px);overflow:auto;
+  position: fixed;
+  z-index: 10;
+  top: 14px;
+  left: 14px;
+  width: 245px;
+  max-width: calc(100vw - 28px);
+  padding: 16px;
+  border-radius: 18px;
+  background: rgba(255,253,245,.96);
+  color: #294b3d;
+  box-shadow: 0 6px 24px #0002;
+}
+
+#playerName {
+  font-size: 21px;
+  margin: 8px 0;
+}
+
+#stampList {
+  display: grid;
+  gap: 6px;
+  margin: 12px 0;
+}
+
+.stampRow {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 8px;
+  background: #edf1e9;
+  border-radius: 8px;
+  font-size: 13px;
+}
+
+.symbol {
+  width: 23px;
+  font-size: 18px;
+  font-weight: bold;
+  text-align: center;
+}
+
+.pending {
+  color: #e68a23;
+}
+
+.correct {
+  color: #248b48;
+}
+
+.wrong {
+  color: #d74747;
+}
+
+progress {
+  width: 100%;
+  height: 15px;
+  accent-color: #39835b;
+}
+
+#stampCount {
+  font-size: 14px;
+  font-weight: bold;
+}
+
+#status {
+  font-size: 12px;
+  color: #587266;
+  min-height: 24px;
+}
+
+#hud button {
+  font-size: 11px;
+  padding: 8px;
+  margin: 3px 1px;
+}
+
+/* ==============================
+   四選一考題介面
+============================== */
+
+#quiz .card {
+  border-top: 7px solid #f28b19;
+}
+
+#quizTitle {
+  color: #b46a23;
+  font-size: 15px;
+}
+
+#question {
+  font-size: 23px;
+  line-height: 1.5;
+}
+
+#answers {
+  display: grid;
+  gap: 10px;
+  margin: 20px 0;
+}
+
+.answer {
+  width: 100%;
+  text-align: left;
+  background: #edf2e9;
+  color: #294b3d;
+  padding: 14px;
+  border: 2px solid transparent;
+}
+
+.answer:hover:not(:disabled) {
+  background: #dce9d9;
+  border-color: #39835b;
+}
+
+.answer.rightAnswer {
+  background: #d7efdb;
+  color: #267541;
+  border-color: #39835b;
+}
+
+.answer.wrongAnswer {
+  background: #f7dddd;
+  color: #a52d2d;
+  border-color: #d74747;
+}
+
+#result {
+  font-size: 16px;
+  font-weight: bold;
+  line-height: 1.6;
+}
+
+#complete .card {
+  text-align: center;
+  border-top: 8px solid #39835b;
+}
+
+.trophy {
+  font-size: 75px;
+}
+
+
+#hud{position:static;padding:0;width:auto;overflow:visible}
+#hud section{position:fixed;z-index:12;width:260px;padding:12px;background:#fffffff2;border:1px solid #46685740;border-radius:16px;box-shadow:0 5px 22px #14383122;font-size:13px;color:#234a40;backdrop-filter:blur(9px)}
+#hud header{display:flex;align-items:center;justify-content:space-between;gap:5px;font-weight:750;font-size:15px}
+#hud header b{font-size:12px;color:#a55713;background:#ffefd9;padding:4px 8px;border-radius:18px}
+#hud button{margin:0;padding:6px 9px;background:#e5f1eb;color:#285946;border:0;border-radius:8px;font-size:12px;cursor:pointer}
+#mission{top:14px;left:14px}#info{top:14px;right:14px}#hud #chat{bottom:14px;left:14px;width:320px;max-width:94vw}#board{right:14px;bottom:14px}
+#stampList{display:flex;justify-content:space-between}.stampRow{padding:0;background:none}.symbol{border:2px solid;border-radius:50%;width:30px;line-height:26px;font-size:14px}.correct{background:#e1f6e5}.wrong{background:#ffe8e5}
+#status{margin:5px 0 0;min-height:0}#coords,footer{font-size:12px;color:#547468}#coords{margin:9px 0}#info button+button{margin-left:6px}
+#hud #toggle{background:none;font-size:15px;color:#13648c;padding:3px 0;font-weight:bold}#hud #online,#send button{background:#137ba6;color:white}
+#log,#scores{overflow:auto;overflow-wrap:anywhere;margin:9px 0;line-height:1.65;white-space:pre-wrap;border-block:1px solid #dae7e8;padding:6px 0}
+#log{height:clamp(78px,15vh,155px)}#scores{min-height:54px;max-height:19vh}
+#log b{color:#116b96}#log small{display:block;color:#96600e;background:#fff6db;padding:1px 5px;border-radius:5px}
+#send{display:flex;gap:5px}#hud #msg{flex:1;min-width:0;width:0;padding:8px;border:1px solid #cfdee5;border-radius:8px;font-size:13px;margin:0}
+#hud #send button{background:#137ba6;color:white}#hud #teacher{background:#fff0ed;color:#b34232;display:block;margin-left:auto}
+@media(max-width:630px),(max-height:460px){
+#hud section{width:46vw;padding:7px;max-height:36vh;overflow:auto}#mission,#info{top:6px}#mission,#hud #chat{left:6px}#board,#info{right:6px}
+#hud #chat{bottom:6px;width:calc(100vw - 12px);max-width:none;max-height:47vh}#board{bottom:calc(47vh + 12px);max-height:15vh}
+#hud header,#hud #toggle{font-size:12px}#hud button,#hud header b{font-size:10px;padding:4px}#stampList{gap:1px;margin:5px 0}.symbol{width:20px;line-height:16px;font-size:11px}#status,footer{display:none}#scores{margin:2px 0;min-height:0;font-size:11px}#log{height:15vh;margin:4px 0}#hud #msg{font-size:16px}
+}
+</style>
+</head>
+
+<body>
+
+<!-- ==============================
+     玩家角色設定
+============================== -->
+
+<div id="menu">
+
+<form id="form" class="card">
+
+  <div class="subtitle">
+    TAIPEI ZOO ADVENTURE
+  </div>
+
+  <h1>動物園知識探險</h1>
+
+  <p>探索動物園，完成六個動物知識集章任務！</p>
+
+  <label>
+    玩家暱稱
+    <input id="nickname" type="text"
+      maxlength="12" value="動物園探險家" required>
+  </label>
+
+  <div class="colors">
+
+    <label>
+      上衣顏色
+      <input id="shirt" type="color" value="#5296d5">
+    </label>
+
+    <label>
+      頭髮顏色
+      <input id="hair" type="color" value="#483126">
+    </label>
+
+  </div>
+
+  <label class="check">
+    <input id="hat" type="checkbox">
+    佩戴帽子
+  </label>
+
+  <label class="check">
+    <input id="bag" type="checkbox" checked>
+    攜帶背包
+  </label>
+
+  <label class="check">
+    <input id="pet" type="checkbox">
+    攜帶寵物小狗
+  </label>
+
+  <button id="start" class="fullButton" disabled>
+    開始遊戲
+  </button>
+
+  <small id="loadStatus">
+    正在載入動物園……
+  </small>
+
+  <small>
+    方向鍵移動／滑鼠點擊尋路／拖曳旋轉／滾輪縮放
+  </small>
+
+</form>
+
+</div>
+
+<!-- ==============================
+     左上角任務資訊
+============================== -->
+
+<div id="hud" hidden>
+<section id="mission"><header>動物園集章挑戰<b id="stampCount"></b></header>
+<progress id="stampBar" hidden max="6"></progress><div id="stampList"></div>
+<footer>首次答對 <b id="first">0</b> 題　·　方向鍵移動</footer><p id="status"></p></section>
+<section id="info"><header><strong id="playerName"></strong><button id="reset">重新設定</button></header>
+<div id="coords"></div><button id="follow">跟隨玩家</button><button id="overview">全園視角</button></section>
+<section id="chat"><header><button id="toggle" aria-expanded="true">全園聊天室 −</button><b id="online">連線中</b></header>
+<div id="chatBody"><div role="log" id="log" aria-live="polite"></div>
+<form id="send"><input autocomplete="off" id="msg" aria-label="聊天訊息" placeholder="輸入訊息，按 Enter 送出" maxlength="120" required><button>送出</button></form></div></section>
+<section id="board"><header>六題全對排行榜<b id="total">0 人</b></header><div id="scores"></div><button id="teacher">老師重置</button></section>
+</div>
+<!-- ==============================
+     考題視窗
+============================== -->
+
+<div id="quiz" hidden>
+
+  <div class="card">
+
+    <div id="quizTitle"></div>
+
+    <h2 id="question"></h2>
+
+    <div id="answers"></div>
+
+    <div id="result" role="status"></div>
+
+    <button id="closeQuiz"
+      class="fullButton" hidden>
+
+      繼續探索
+
+    </button>
+
+  </div>
+
+</div>
+
+<!-- ==============================
+     全部完成畫面
+============================== -->
+
+<div id="complete" hidden>
+
+  <div class="card">
+
+    <div class="trophy">🏆</div>
+
+    <h1>任務完成！</h1>
+
+    <p id="completeText"></p>
+
+    <h2>6 / 6</h2>
+
+    <p>你已經完成所有動物知識集章任務！</p>
+
+    <button id="continueGame" class="fullButton">
+      繼續探索動物園
+    </button>
+
+  </div>
+
+</div>
+
+<script src="/socket.io/socket.io.js"></script>
+<script>
+
+(()=>{
+
+// ==============================
+// 一、全域設定
+// ==============================
+
+const $ = id => document.getElementById(id);
+
+const R = 70; // 圓形地圖半徑
+const CELL = 1; // 尋路網格大小
+
+const keys = new Set();
+
+const solids = [];
+const animals = [];
+const npcs = [];
+const waves = [];
+const stamps = [];
+
+const materials = new Map();
+const geometries = new Map();
+
+let scene, camera, renderer;
+let player = null;
+let pet = null;
+let focus;
+let marker;
+
+let active = false;
+let follow = false;
+let quizOpen = false;
+let currentStamp = null;
+
+let az = Math.PI / 4;
+let el = 45;
+let zoom = 215;
+
+let time = 0;
+let route = [];
+let trail = [];
+let goal = null;
+
+let stuck = 0;
+let retry = 0;
+
+let grid, W, N;
+
+const WHITE = 0xf7f7f0;
+const BLACK = 0x27292c;
+const WOOD = 0x936741;
+const SKIN = 0xffcba3;
+const GRASS = 0x8bb66d;
+const WATER = 0x55b8d3;
+
+// ==============================
+// 二、基礎3D模型
+// ==============================
+
+function mat(c) {
+
+  if (!materials.has(c)) {
+
+    materials.set(c,
+      new THREE.MeshStandardMaterial({
+        color:c,
+        roughness:.85,
+        flatShading:true
+      })
+    );
+
+  }
+
+  return materials.get(c);
+
+}
+
+function geo(k,fn) {
+
+  if(!geometries.has(k)) {
+
+    geometries.set(k,fn());
+
+  }
+
+  return geometries.get(k);
+
+}
+
+function mesh(p,g,m,x=0,y=0,z=0) {
+
+  const o = new THREE.Mesh(
+    g,typeof m==="number"?mat(m):m
+  );
+
+  o.position.set(x,y,z);
+  o.castShadow = true;
+  o.receiveShadow = true;
+
+  p.add(o);
+
+  return o;
+
+}
+
+function group(p,x=0,y=0,z=0) {
+
+  const g = new THREE.Group();
+
+  g.position.set(x,y,z);
+
+  p.add(g);
+
+  return g;
+
+}
+
+function box(p,w,h,d,x,y,z,m) {
+
+  const o = mesh(
+    p,
+    geo("box",()=>new THREE.BoxGeometry(1,1,1)),
+    m,x,y,z
+  );
+
+  o.scale.set(w,h,d);
+
+  if(Math.min(w,h,d)<.12) {
+
+    o.castShadow=false;
+
+  }
+
+  return o;
+
+}
+
+function ball(p,x,y,z,sx,sy,sz,m) {
+
+  const o = mesh(
+    p,
+    geo("sphere",()=>new THREE.SphereGeometry(1,12,9)),
+    m,x,y,z
+  );
+
+  o.scale.set(sx,sy,sz);
+
+  if(Math.max(sx,sy,sz)<.22) {
+
+    o.castShadow=false;
+
+  }
+
+  return o;
+
+}
+
+function poly(p,x,y,z,r,m) {
+
+  const o = mesh(
+    p,
+    geo("ico",()=>new THREE.IcosahedronGeometry(1,0)),
+    m,x,y,z
+  );
+
+  o.scale.setScalar(r);
+
+  return o;
+
+}
+
+function cyl(p,r,h,x,y,z,m) {
+
+  const o = mesh(
+    p,
+    geo("cyl",()=>new THREE.CylinderGeometry(1,1,1,12)),
+    m,x,y,z
+  );
+
+  o.scale.set(r,h,r);
+
+  if(r<.12)o.castShadow=false;
+
+  return o;
+
+}
+
+function cap(p,r,h,x,y,z,m) {
+
+  return mesh(
+    p,
+    geo("cap"+r+","+h,
+      ()=>new THREE.CapsuleGeometry(r,h,4,8)),
+    m,x,y,z
+  );
+
+}
+
+function rod(p,a,b,r,m) {
+
+  const v = new THREE.Vector3(...a);
+  const e = new THREE.Vector3(...b);
+
+  const d = e.clone().sub(v);
+  const q = v.clone().add(e).multiplyScalar(.5);
+
+  const o = cyl(p,r,d.length(),q.x,q.y,q.z,m);
+
+  o.quaternion.setFromUnitVectors(
+    new THREE.Vector3(0,1,0),
+    d.normalize()
+  );
+
+  return o;
+
+}
+
+// ==============================
+// 三、碰撞障礙物登記
+// ==============================
+
+function circleBlock(x,z,r) {
+
+  solids.push({x,z,r});
+
+}
+
+function rectBlock(x,z,w,d) {
+
+  solids.push({x,z,w:w/2,d:d/2});
+
+}
+
+// ==============================
+// 四、中文招牌及暱稱
+// ==============================
+
+function tag(text,color="#35684e",w=5) {
+
+  const c = document.createElement("canvas");
+
+  c.width = 512;
+  c.height = 128;
+
+  const ctx = c.getContext("2d");
+
+  ctx.fillStyle = color;
+  ctx.fillRect(0,0,512,128);
+
+  ctx.fillStyle = "white";
+  ctx.font = "bold 50px sans-serif";
+
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+
+  ctx.fillText(text,256,64,490);
+
+  const t = new THREE.CanvasTexture(c);
+
+  t.colorSpace = THREE.SRGBColorSpace;
+
+  const s = new THREE.Sprite(
+    new THREE.SpriteMaterial({map:t})
+  );
+
+  s.scale.set(w,w/4,1);
+
+  return s;
+
+}
+
+// ==============================
+// 五、石磚地板
+// ==============================
+
+function stoneMaterial(tint=0xffffff) {
+
+  const c = document.createElement("canvas");
+
+  c.width = c.height = 256;
+
+  const ctx = c.getContext("2d");
+
+  ctx.fillStyle = "#858b88";
+
+  ctx.fillRect(0,0,256,256);
+
+  const shades = [
+    "#c6c7be",
+    "#b7bcb8",
+    "#d1cec2",
+    "#afb7b4",
+    "#c2c0b5"
+  ];
+
+  for(let row=0;row<4;row++) {
+
+    for(let col=-1;col<3;col++) {
+
+      const x=col*128+(row%2)*64;
+      const y=row*64;
+
+      ctx.fillStyle=
+        shades[(row*7+col+10)%5];
+
+      ctx.fillRect(x+2,y+2,124,60);
+
+      ctx.fillStyle="#ffffff30";
+      ctx.fillRect(x+3,y+3,122,3);
+
+      ctx.fillStyle="#00000020";
+      ctx.fillRect(x+3,y+58,122,2);
+
+    }
+
+  }
+
+  const tex = new THREE.CanvasTexture(c);
+
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.colorSpace = THREE.SRGBColorSpace;
+
+  tex.anisotropy = Math.min(
+    8,
+    renderer.capabilities.getMaxAnisotropy()
+  );
+
+  return new THREE.MeshStandardMaterial({
+    map:tex,
+    color:tint,
+    roughness:.95
+  });
+
+}
+
+function disk(p,r,x,y,z,m,inner=0) {
+
+  const g = inner
+    ? new THREE.RingGeometry(inner,r,160)
+    : new THREE.CircleGeometry(r,160);
+
+  const pos = g.attributes.position;
+  const uv = g.attributes.uv;
+
+  for(let i=0;i<pos.count;i++) {
+
+    uv.setXY(
+      i,
+      (pos.getX(i)+x)/4,
+      (pos.getY(i)-z)/4
+    );
+
+  }
+
+  uv.needsUpdate=true;
+
+  const o=mesh(p,g,m,x,y,z);
+
+  o.rotation.x=-Math.PI/2;
+  o.castShadow=false;
+
+  return o;
+
+}
+
+// ==============================
+// 六、景觀樹木
+// ==============================
+
+function tree(x,z,purple=false) {
+
+  cyl(scene,.25,2.5,x,1.25,z,WOOD);
+
+  const colors=purple
+    ?[0x8059b3,0xa480cf,0xc7a9e4]
+    :[0x3c8d58,0x62b16b,0x9bce79];
+
+  for(let i=0;i<3;i++) {
+
+    poly(
+      scene,x,2.2+i*.75,z,
+      1.55-i*.3,colors[i]
+    );
+
+  }
+
+  circleBlock(x,z,1.6);
+
+}
+
+// 長椅
+
+function bench(x,z) {
+
+  box(scene,2.2,.15,.8,x,.7,z,WOOD);
+
+  box(scene,2.2,.6,.15,x,1.05,z-.35,WOOD);
+
+  for(const s of [-1,1]) {
+
+    box(
+      scene,.15,.65,.65,
+      x+s*.8,.33,z,BLACK
+    );
+
+  }
+
+  rectBlock(x,z,2.3,.9);
+
+}
+
+// 路燈
+
+function lamp(x,z) {
+
+  cyl(scene,.26,.2,x,.1,z,BLACK);
+
+  cyl(scene,.08,3.2,x,1.6,z,BLACK);
+
+  ball(scene,x,3.3,z,.28,.28,.28,0xffedaa);
+
+  circleBlock(x,z,.3);
+
+}
+
+// ==============================
+// 七、商店及餐飲設施
+// ==============================
+
+function shop(x,z,title,color) {
+
+  box(scene,5.5,2.6,3.6,x,1.3,z,color);
+
+  box(scene,5.9,.25,4,x,2.73,z,WHITE);
+
+  box(scene,4,1.1,.12,x,1.35,z+1.86,BLACK);
+
+  box(scene,4.3,.16,.5,x,.82,z+1.98,WOOD);
+
+  for(let i=0;i<8;i++) {
+
+    box(
+      scene,.7,.12,1.25,
+      x-2.45+i*.7,2.05,z+2.1,
+      i%2?WHITE:color
+    );
+
+  }
+
+  const s=tag(title,"#44644c",4.6);
+
+  s.position.set(x,3.1,z+1.8);
+
+  scene.add(s);
+
+  rectBlock(x,z+.3,6,4.9);
+
+}
+
+function table(x,z) {
+
+  cyl(scene,.1,.8,x,.4,z,BLACK);
+
+  cyl(scene,.85,.12,x,.85,z,WOOD);
+
+  cyl(scene,.06,2.5,x,1.25,z,BLACK);
+
+  mesh(
+    scene,
+    geo("umbrella",()=>new THREE.ConeGeometry(1.55,.55,8)),
+    0xe17b58,x,2.5,z
+  );
+
+  for(let i=0;i<4;i++) {
+
+    const a=i*Math.PI/2;
+
+    const xx=x+1.3*Math.cos(a);
+    const zz=z+1.3*Math.sin(a);
+
+    cyl(scene,.1,.45,xx,.23,zz,BLACK);
+
+    cyl(scene,.34,.12,xx,.5,zz,WOOD);
+
+  }
+
+  circleBlock(x,z,1.75);
+
+}
+
+function pool(x,z,r) {
+
+  disk(scene,r,x,.09,z,WATER);
+
+  circleBlock(x,z,r);
+
+}
+
+// ==============================
+// 八、動物展區
+// ==============================
+
+function pen(x,z,title,list,wet=false) {
+
+  const r=8;
+
+  disk(scene,r,x,.065,z,GRASS);
+
+  circleBlock(x,z,r+.15);
+
+  if(wet)pool(x,z,5.8);
+
+  for(let i=0;i<24;i++) {
+
+    const a=i*2*Math.PI/24;
+    const b=(i+1)*2*Math.PI/24;
+
+    const xx=x+r*Math.sin(a);
+    const zz=z+r*Math.cos(a);
+
+    const nx=x+r*Math.sin(b);
+    const nz=z+r*Math.cos(b);
+
+    cyl(scene,.09,1.2,xx,.6,zz,WOOD);
+
+    for(const h of [.45,.95]) {
+
+      rod(scene,[xx,h,zz],[nx,h,nz],.065,WOOD);
+
+    }
+
+  }
+
+  const label=tag(title,"#35684e",6);
+
+  label.position.set(x*.86,2.3,z*.86);
+
+  scene.add(label);
+
+  list.forEach((type,i)=>{
+
+    const a=2*Math.PI*i/list.length;
+
+    animal(
+      type,
+      x+(list.length===1?0:3.1*Math.cos(a)),
+      z+(list.length===1?0:3.1*Math.sin(a))
+    );
+
+  });
+
+  for(let i=0;i<3;i++) {
+
+    poly(scene,x-4+i*2.2,.35,z-4.5,.65,0x9caa9e);
+
+  }
+
+  if(list.includes("panda")) {
+
+    for(let i=0;i<7;i++) {
+
+      const xx=x-3+i;
+
+      cyl(scene,.07,2.7,xx,1.35,z-5,0x73ad48);
+
+      for(let j=0;j<4;j++) {
+
+        cyl(scene,.085,.035,xx,.4+j*.55,z-5,WOOD);
+
+      }
+
+    }
+
+  }
+
+  if(list.includes("gorilla")) {
+
+    tree(x-4,z-3);
+    tree(x+4,z-3);
+
+    rod(scene,[x-2,0,z-5],[x-2,3,z-5],.18,WOOD);
+
+    rod(scene,[x+2,0,z-5],[x+2,3,z-5],.18,WOOD);
+
+    rod(scene,[x-2,3,z-5],[x+2,3,z-5],.18,WOOD);
+
+  }
+
+}
+
+// ==============================
+// 九、建立圓形動物園
+// ==============================
+
+function buildMap() {
+
+  scene.add(
+    new THREE.HemisphereLight(
+      0xffffff,0x8aa5b3,1.8
+    )
+  );
+
+  const sun=new THREE.DirectionalLight(
+    0xfff2db,2.2
+  );
+
+  sun.position.set(50,95,45);
+
+  sun.castShadow=true;
+
+  sun.shadow.mapSize.set(2048,2048);
+
+  Object.assign(sun.shadow.camera,{
+    left:-82,
+    right:82,
+    top:82,
+    bottom:-82,
+    near:1,
+    far:230
+  });
+
+  sun.shadow.normalBias=.04;
+
+  sun.shadow.camera.updateProjectionMatrix();
+
+  scene.add(sun);
+
+  // 外圍水面
+
+  const sea=mesh(
+    scene,
+    new THREE.PlaneGeometry(450,450),
+    0x86d1e9,0,-.85,0
+  );
+
+  sea.rotation.x=-Math.PI/2;
+  sea.castShadow=false;
+
+  // 圓形島嶼地基
+
+  const base=mesh(
+    scene,
+    new THREE.CylinderGeometry(R,R,1.6,160),
+    0x777f7b,0,-.8,0
+  );
+
+  base.castShadow=false;
+
+  // 石磚地板
+
+  disk(scene,R,0,.015,0,stoneMaterial());
+
+  disk(scene,38,0,.027,0,
+    stoneMaterial(0xe5e9e8),33);
+
+  disk(scene,64,0,.027,0,
+    stoneMaterial(0xdde5e2),59);
+
+  disk(scene,18,0,.03,0,
+    stoneMaterial(0xfff3df));
+
+  // 動態水波
+
+  for(let i=0;i<80;i++) {
+
+    const a=i*2.39996;
+    const r=R+4+(i%9)*3;
+
+    const w=box(
+      scene,1.8,.015,.055,
+      Math.sin(a)*r,-.82,
+      Math.cos(a)*r,0xd9f6ff
+    );
+
+    w.castShadow=false;
+
+    waves.push({w,x:w.position.x,phase:i});
+
+  }
+
+  // 15個動物展區
+
+  const zones=[
+
+    ["臺灣動物區",["deer","deer"]],
+
+    ["鳥園區",["flamingo","flamingo"],true],
+
+    ["大猩猩森林",["gorilla","gorilla"]],
+
+    ["非洲動物區",["giraffe","elephant","zebra"]],
+
+    ["河馬生態區",["hippo","hippo"],true],
+
+    ["企鵝館",["penguin","penguin","penguin"],true],
+
+    ["大貓熊館",["panda","panda"]],
+
+    ["陸龜爬蟲區",["tortoise","tortoise"]],
+
+    ["兒童動物區",["deer","tortoise"]],
+
+    ["熱帶鳥園",["peacock","macaw","macaw"]],
+
+    ["猛禽夜行鳥區",["owl","eagle"]],
+
+    ["鱷魚蟒蛇區",["croc","snake"],true],
+
+    ["蜥蜴兩棲館",["chameleon","iguana","frog"]],
+
+    ["獅虎草原",["lion","tiger"]],
+
+    ["澳洲動物區",["kangaroo","kangaroo"]]
+
+  ];
+
+  zones.forEach((q,i)=>{
+
+    const a=(i+.5)*2*Math.PI/zones.length;
+
+    pen(
+      47*Math.sin(a),
+      47*Math.cos(a),
+      q[0],q[1],!!q[2]
+    );
+
+  });
+
+  // 園區景觀
+
+  for(let i=0;i<15;i++) {
+
+    const a=i*2*Math.PI/15;
+
+    tree(26*Math.sin(a),26*Math.cos(a),i%4===0);
+
+    lamp(56.8*Math.sin(a),56.8*Math.cos(a));
+
+    if(i%3===0) {
+
+      bench(22*Math.sin(a),22*Math.cos(a));
+
+    }
+
+  }
+
+  // 中央美食廣場
+
+  pool(0,0,3.2);
+
+  cyl(scene,.4,1.3,0,.65,0,0xe8e7de);
+
+  ball(scene,0,1.4,0,.48,.48,.48,WATER);
+
+  shop(-8,-8,"餐食",0xd66b56);
+
+  shop(0,-10,"飲料",0x5795c9);
+
+  shop(8,-8,"點心",0x74ae63);
+
+  shop(-10,8,"紀念品",0xb78ac6);
+
+  shop(10,8,"洗手間",0x789cad);
+
+  table(-6,4);
+  table(6,4);
+
+  const plaza=tag("中央美食休憩廣場","#a06b43",7);
+
+  plaza.position.set(0,3.7,13);
+
+  scene.add(plaza);
+
+  // 入口售票廣場
+
+  shop(-8,62,"售票口",0xd66b56);
+
+  shop(8,62,"服務中心",0x5795c9);
+
+  for(const s of [-1,1]) {
+
+    box(scene,.6,4.5,.7,s*3.7,2.25,65,WOOD);
+
+    rectBlock(s*3.7,65,.65,.75);
+
+  }
+
+  box(scene,8,1,.75,0,4.5,65,WOOD);
+
+  const gate=tag("臺北市立動物園","#35684e",7);
+
+  gate.position.set(0,4.5,65.5);
+
+  scene.add(gate);
+
+}
+
+// ==============================
+// 十、動物模型基本函式
+// ==============================
+
+function eyes(g,x,y,z,r=.055) {
+
+  for(const s of [-1,1]) {
+
+    ball(g,s*x,y,z,r,r,r,BLACK);
+
+  }
+
+}
+
+function legs4(g,w,d,h,r,m) {
+
+  const legs=[];
+
+  for(const x of [-w,w]) {
+
+    for(const z of [-d,d]) {
+
+      const l=group(g,x,h,z);
+
+      cap(l,r,Math.max(.02,h-2*r),0,-h/2,0,m);
+
+      legs.push(l);
+
+    }
+
+  }
+
+  return legs;
+
+}
+
+// ==============================
+// 十一、22種動物模型
+// ==============================
+
+function animal(type,x,z) {
+
+  const g=group(scene,x,.08,z);
+
+  const phase=animals.length*1.7;
+
+  let legs=[],arms=[],wings=[];
+
+  let head=null;
+  let tail=null;
+  let jaw=null;
+  let neck=null;
+  let extra=null;
+
+  let fur=0xb88b56;
+
+  // 大象、長頸鹿、斑馬、鹿
+  // 河馬、獅子、老虎
+
+  if([
+    "giraffe","elephant","zebra",
+    "deer","hippo","lion","tiger"
+  ].includes(type)) {
+
+    const tall=type==="giraffe";
+    const hip=type==="hippo";
+    const ele=type==="elephant";
+
+    fur=ele?0x939da5:
+        hip?0x8a829b:
+        type==="zebra"?WHITE:
+        tall?0xe9b55a:
+        type==="tiger"?0xe69343:
+        0xb88b56;
+
+    const h=tall?1.6:ele?1:hip?.45:.85;
+
+    const w=ele?.8:hip?.85:.45;
+
+    ball(g,0,h+.5,0,w,hip?.85:.65,
+      hip?1.5:1.05,fur);
+
+    legs=legs4(g,w*.65,.6,h,
+      hip?.23:ele?.23:.12,fur);
+
+    neck=group(g,0,h+.55,.55);
+
+    if(tall) {
+
+      cap(neck,.2,1.9,0,1,0,fur);
+
+      head=group(neck,0,2,.18);
+
+    }else {
+
+      head=group(neck,0,.35,.35);
+
+    }
+
+    ball(
+      head,0,0,0,
+      hip?.85:ele?.65:.43,
+      hip?.55:ele?.65:.43,
+      hip?.85:.5,fur
+    );
+
+    eyes(head,hip?.45:.23,.13,hip?.65:.4,.065);
+
+    for(const s of [-1,1]) {
+
+      ball(
+        head,s*(ele?.6:.34),.22,0,
+        ele?.55:.16,
+        ele?.7:.22,.14,fur
+      );
+
+      if(tall||type==="deer") {
+
+        rod(head,[s*.16,.35,0],
+          [s*.28,.8,0],.04,WOOD);
+
+        if(type==="deer") {
+
+          rod(head,[s*.22,.6,0],
+            [s*.45,.78,.13],.035,WOOD);
+
+        }
+
+      }
+
+    }
+
+    if(ele) {
+
+      extra=group(head,0,-.13,.55);
+
+      cap(extra,.16,.8,0,-.46,0,fur);
+
+      ball(extra,0,-.9,.12,.17,.17,.2,fur);
+
+    }else if(hip) {
+
+      ball(head,0,-.16,.64,.8,.33,.65,fur);
+
+      jaw=group(head,0,-.34,.35);
+
+      ball(jaw,0,-.03,.35,.73,.24,.67,fur);
+
+      ball(jaw,0,.12,.35,.55,.06,.46,0xa94f65);
+
+      for(const s of [-1,1]) {
+
+        box(jaw,.15,.25,.17,s*.4,.2,.75,WHITE);
+
+        ball(head,s*.3,.09,1.14,
+          .075,.055,.08,BLACK);
+
+      }
+
+    }else {
+
+      ball(head,0,-.12,.36,.25,.2,.28,
+        type==="zebra"?BLACK:fur);
+
+      ball(head,0,-.08,.58,.1,.07,.06,BLACK);
+
+    }
+
+    if(type==="lion") {
+
+      ball(neck,0,.28,.21,.69,.7,.45,0x87502d);
+
+    }
+
+    if(type==="zebra"||type==="tiger") {
+
+      for(let i=0;i<7;i++) {
+
+        const zz=-.78+i*.26;
+
+        const r=.55*Math.sqrt(1-zz*zz);
+
+        const o=mesh(
+          g,
+          new THREE.TorusGeometry(r,.035,5,14),
+          BLACK,0,h+.5,zz
+        );
+
+        o.scale.x=w/.55;
+
+      }
+
+    }
+
+    if(tall||type==="deer") {
+
+      for(const s of [-1,1]) {
+
+        for(let i=0;i<6;i++) {
+
+          ball(
+            g,s*w*.92,
+            h+.5+Math.sin(i*3)*.23,
+            -.65+i*.25,
+            .08,.11,.12,
+            tall?WOOD:WHITE
+          );
+
+        }
+
+      }
+
+    }
+
+    tail=group(g,0,h+.45,-.85);
+
+    rod(tail,[0,0,0],[0,-.15,-.65],.055,fur);
+
+    ball(tail,0,-.15,-.65,.1,.1,.12,BLACK);
+
+  }
+
+  // 大猩猩、大貓熊、袋鼠
+
+  else if([
+    "gorilla","panda","kangaroo"
+  ].includes(type)) {
+
+    const panda=type==="panda";
+    const kang=type==="kangaroo";
+
+    fur=panda?BLACK:kang?0xb9824d:0x414348;
+
+    ball(g,0,1.05,0,.77,.99,.65,
+      panda?WHITE:fur);
+
+    if(!panda&&!kang) {
+
+      ball(g,0,1.25,.44,.64,.64,.25,0x707075);
+
+    }
+
+    head=group(g,0,2,.15);
+
+    ball(head,0,0,0,.56,.55,.52,
+      panda?WHITE:fur);
+
+    eyes(head,.2,.08,.48,.075);
+
+    for(const s of [-1,1]) {
+
+      ball(head,s*.43,.35,0,.2,kang?.48:.2,.15,fur);
+
+      if(panda) {
+
+        ball(head,s*.22,.02,.43,.18,.22,.12,BLACK);
+
+        ball(head,s*.22,.04,.54,.045,.045,.045,WHITE);
+
+      }
+
+      const a=group(g,s*.68,1.55,0);
+
+      cap(a,panda?.22:.26,
+        panda?.3:.7,0,-.45,0,fur);
+
+      ball(a,0,-.9,0,.23,.24,.22,fur);
+
+      arms.push(a);
+
+      const l=group(g,s*.32,.7,0);
+
+      cap(l,.22,.3,0,-.35,0,fur);
+
+      legs.push(l);
+
+    }
+
+    ball(head,0,-.18,.45,.29,.2,.16,
+      panda?WHITE:0x777477);
+
+    ball(head,0,-.09,.6,.1,.07,.06,BLACK);
+
+    if(panda) {
+
+      rod(arms[1],[0,-.65,.2],
+        [0,.45,.45],.06,0x77ad42);
+
+    }
+
+    if(kang) {
+
+      tail=group(g,0,.55,-.4);
+
+      rod(tail,[0,0,0],[0,-.2,-1.4],.15,fur);
+
+    }
+
+  }
+
+  // 鳥類模型
+
+  else if([
+    "penguin","flamingo","peacock",
+    "macaw","owl","eagle"
+  ].includes(type)) {
+
+    const peng=type==="penguin";
+    const flam=type==="flamingo";
+    const pea=type==="peacock";
+    const owl=type==="owl";
+    const eagle=type==="eagle";
+
+    fur=peng?BLACK:
+        flam?0xf197b5:
+        pea?0x216e9f:
+        owl?0x90704d:
+        eagle?0x795533:
+        0xe74c3e;
+
+    const y=flam?1.7:1;
+
+    ball(g,0,y,0,.53,.7,.6,fur);
+
+    if(peng) {
+
+      ball(g,0,y,.38,.42,.58,.24,WHITE);
+
+    }
+
+    neck=group(g,0,y+.35,.15);
+
+    if(flam) {
+
+      rod(neck,[0,0,0],[0,.95,.2],.1,fur);
+
+      rod(neck,[0,.95,.2],[0,1.15,.55],.1,fur);
+
+    }
+
+    head=group(neck,0,flam?1.2:.55,flam?.55:.1);
+
+    ball(head,0,0,0,.36,.34,.34,eagle?WHITE:fur);
+
+    eyes(head,.16,.05,.3);
+
+    const beak=mesh(
+      head,
+      geo("beak",()=>new THREE.ConeGeometry(.12,.32,8)),
+      0xeab24f,0,-.06,.4
+    );
+
+    beak.rotation.x=Math.PI/2;
+
+    for(const s of [-1,1]) {
+
+      const w=group(g,s*.42,y+.15,0);
+
+      ball(w,s*.28,-.16,0,.3,.45,.2,
+        type==="macaw"?0x337ac5:fur);
+
+      wings.push(w);
+
+      const l=group(g,s*.17,flam?1.4:.3,0);
+
+      rod(l,[0,0,0],
+        [0,flam?-1.4:-.3,0],
+        flam?.045:.07,0xeab24f);
+
+      ball(l,0,flam?-1.4:-.3,.08,
+        .14,.07,.22,0xeab24f);
+
+      legs.push(l);
+
+      if(owl) {
+
+        ball(head,s*.15,.04,.28,.16,.17,.1,WHITE);
+
+        ball(head,s*.15,.04,.38,.07,.08,.05,BLACK);
+
+      }
+
+    }
+
+    tail=group(g,0,y-.15,-.4);
+
+    if(pea) {
+
+      for(let i=0;i<13;i++) {
+
+        const f=group(tail);
+
+        f.rotation.z=(i-6)*.17;
+
+        ball(f,0,1.15,0,.15,1.15,.1,0x75aa4e);
+
+        ball(f,0,1.85,.08,.19,.22,.06,0x176c9d);
+
+        ball(f,0,1.85,.14,.075,.08,.04,0xe6bd51);
+
+      }
+
+    }else {
+
+      ball(tail,0,0,-.45,.24,.14,.55,fur);
+
+    }
+
+  }
+
+  // 蟒蛇
+
+  else if(type==="snake") {
+
+    extra=[];
+
+    for(let i=0;i<20;i++) {
+
+      extra.push(
+        ball(g,0,.2,-i*.18,
+          .23-i*.006,
+          .22-i*.005,.24,
+          i%4===0?0x725333:0xaa864e)
+      );
+
+    }
+
+    head=group(g,0,.24,.25);
+
+    ball(head,0,0,0,.29,.19,.36,0xaa864e);
+
+    eyes(head,.18,.09,.23);
+
+  }
+
+  // 陸龜、青蛙
+
+  else if(type==="frog"||type==="tortoise") {
+
+    const frog=type==="frog";
+
+    fur=frog?0x81ba45:0x6f814e;
+
+    ball(g,0,.5,0,.65,frog?.45:.63,.8,fur);
+
+    head=group(g,0,.47,.65);
+
+    ball(head,0,0,0,.35,.28,.32,fur);
+
+    eyes(head,.2,.15,.24,.07);
+
+    legs=legs4(g,.39,.39,.3,.12,fur);
+
+    if(frog) {
+
+      for(const s of [-1,1]) {
+
+        ball(head,s*.25,.25,.08,.15,.16,.13,WHITE);
+
+        ball(head,s*.25,.25,.19,.07,.08,.05,BLACK);
+
+      }
+
+    }else {
+
+      for(let i=0;i<6;i++) {
+
+        poly(g,
+          .36*Math.cos(i*Math.PI/3),
+          .98,
+          .44*Math.sin(i*Math.PI/3),
+          .19,WOOD);
+
+      }
+
+    }
+
+  }
+
+  // 鱷魚、變色龍、綠鬣蜥
+
+  else {
+
+    const croc=type==="croc";
+
+    fur=type==="chameleon"
+      ?new THREE.MeshStandardMaterial({
+          color:0x78b844,
+          roughness:.8
+        })
+      :0x507d45;
+
+    ball(g,0,.5,0,croc?.65:.39,.4,
+      croc?1.3:.76,fur);
+
+    head=group(g,0,.58,.72);
+
+    ball(head,0,0,.22,.4,.28,croc?.7:.38,fur);
+
+    eyes(head,.25,.15,.35,.07);
+
+    jaw=group(head,0,-.18,0);
+
+    ball(jaw,0,0,.25,.37,.1,croc?.68:.34,fur);
+
+    if(croc) {
+
+      for(const s of [-1,1]) {
+
+        for(let i=0;i<5;i++) {
+
+          cyl(jaw,.035,.12,s*.25,.12,.1+i*.17,WHITE);
+
+        }
+
+      }
+
+    }
+
+    tail=group(g,0,.35,-.6);
+
+    for(let i=0;i<7;i++) {
+
+      ball(tail,0,0,-i*.22,
+        .24-i*.025,.18-i*.018,.32,fur);
+
+    }
+
+    legs=legs4(g,.37,.46,.35,.1,fur);
+
+    if(type==="iguana") {
+
+      for(let i=0;i<6;i++) {
+
+        mesh(
+          g,
+          geo("spike",()=>new THREE.ConeGeometry(.1,.3,4)),
+          0x95bc50,0,.85,-.5+i*.17
+        );
+
+      }
+
+    }
+
+    if(type==="chameleon") {
+
+      for(const s of [-1,1]) {
+
+        ball(head,s*.28,.1,.12,.17,.17,.17,fur);
+
+        ball(head,s*.4,.1,.21,.05,.05,.05,BLACK);
+
+      }
+
+    }
+
+  }
+
+  animals.push({
+    g,type,x,z,phase,
+    legs,arms,wings,
+    head,tail,jaw,neck,extra,fur
+  });
+
+}
+
+// ==============================
+// 十二、動物動畫
+// ==============================
+
+function animateAnimal(a,t) {
+
+  const p=t+a.phase;
+
+  const walk=Math.sin(p*4);
+
+  a.legs.forEach((l,i)=>{
+
+    l.rotation.x=
+      walk*((i===0||i===3)?1:-1)*.2;
+
+  });
+
+  if(a.tail) {
+
+    a.tail.rotation.y=Math.sin(p*2)*.35;
+
+  }
+
+  if(a.head) {
+
+    a.head.rotation.y=Math.sin(p*.8)*.25;
+
+  }
+
+  if(a.type==="gorilla") {
+
+    const beat=Math.sin(p*.45)>.65;
+
+    a.arms.forEach((l,i)=>{
+
+      l.rotation.x=beat
+        ?-1.55+Math.sin(p*11)*.24
+        :(i?1:-1)*walk*.3;
+
+      l.rotation.z=beat?(i?1:-1)*.4:0;
+
+    });
+
+    a.g.position.x=a.x+Math.sin(p*.5)*.5;
+
+  }
+
+  else if(a.type==="hippo") {
+
+    a.g.position.y=.02+Math.sin(p*1.2)*.07;
+
+    a.jaw.rotation.x=
+      Math.max(0,Math.sin(p*.8))*.48;
+
+  }
+
+  else if(a.type==="panda") {
+
+    a.arms[1].rotation.x=
+      -.7+Math.sin(p*2)*.3;
+
+  }
+
+  else if(a.type==="eagle") {
+
+    a.g.position.set(
+      a.x+Math.cos(p*.6)*2,
+      3.8+Math.sin(p)*.2,
+      a.z+Math.sin(p*.6)*2
+    );
+
+    a.g.rotation.y=-p*.6;
+
+    a.wings.forEach((w,i)=>{
+
+      w.rotation.z=
+        (i?1:-1)*Math.sin(p*5)*.35;
+
+    });
+
+  }
+
+  else if(a.type==="peacock") {
+
+    a.tail.scale.x=
+      .55+.45*(.5+.5*Math.sin(p*.6));
+
+  }
+
+  else if(a.type==="snake") {
+
+    a.extra.forEach((s,i)=>{
+
+      s.position.x=Math.sin(p*2-i*.5)*.4;
+
+    });
+
+    a.head.position.x=Math.sin(p*2)*.4;
+
+  }
+
+  else if(a.type==="frog"||a.type==="kangaroo") {
+
+    a.g.position.y=
+      .08+Math.pow(Math.max(0,Math.sin(p*2)),3)*.65;
+
+    a.g.position.x=a.x+Math.sin(p*.5)*.7;
+
+  }
+
+  else if(a.type==="croc") {
+
+    a.jaw.rotation.x=
+      Math.max(0,Math.sin(p*.9))*.4;
+
+  }
+
+  else if(a.type==="chameleon") {
+
+    a.fur.color.setHSL(
+      .22+.12*Math.sin(p*.5),.55,.42
+    );
+
+  }
+
+  else if(a.type==="penguin") {
+
+    a.g.rotation.z=walk*.11;
+
+    a.g.position.x=a.x+Math.sin(p*.55)*.55;
+
+  }
+
+  else if(a.type==="owl"||a.type==="macaw") {
+
+    a.head.rotation.y=Math.sin(p)*.65;
+
+    a.wings.forEach((w,i)=>{
+
+      w.rotation.z=(i?1:-1)*Math.sin(p*3)*.13;
+
+    });
+
+  }
+
+  else {
+
+    a.g.position.x=a.x+Math.sin(p*.55)*.6;
+
+    a.g.rotation.y=Math.sin(p*.55)*.45;
+
+    if(a.type==="giraffe") {
+
+      a.neck.rotation.z=Math.sin(p)*.07;
+
+    }
+
+    if(a.type==="elephant") {
+
+      a.extra.rotation.x=Math.sin(p*2)*.3;
+
+    }
+
+  }
+
+}
+
+// ==============================
+// 十三、Q版玩家模型
+// ==============================
+
+function human(parent,opt) {
+
+  const g=group(parent);
+
+  const shirt=opt.shirt;
+  const hair=opt.hair;
+
+  cap(g,.28,.35,0,1,0,shirt);
+
+  ball(g,0,1.4,0,.14,.14,.14,SKIN);
+
+  const head=group(g,0,1.8,0);
+
+  ball(head,0,0,0,.51,.51,.51,SKIN);
+
+  mesh(
+    head,
+    new THREE.SphereGeometry(
+      .53,16,10,0,Math.PI*2,0,Math.PI*.54
+    ),
+    hair,0,.03,0
+  );
+
+  const arms=[];
+  const legs=[];
+
+  for(const s of [-1,1]) {
+
+    ball(head,s*.18,-.035,.48,
+      .065,.08,.055,BLACK);
+
+    ball(head,s*.25,-.15,.42,
+      .07,.045,.03,0xf39e9e);
+
+    ball(head,s*.49,0,0,
+      .085,.1,.075,SKIN);
+
+    const a=group(g,s*.34,1.25,0);
+
+    cap(a,.11,.15,0,-.14,0,shirt);
+
+    cap(a,.085,.2,0,-.35,0,SKIN);
+
+    ball(a,0,-.53,0,.1,.1,.1,SKIN);
+
+    arms.push(a);
+
+    const l=group(g,s*.15,.65,0);
+
+    cap(l,.12,.35,0,-.27,0,0x46546a);
+
+    ball(l,0,-.55,.08,.13,.085,.21,BLACK);
+
+    legs.push(l);
+
+  }
+
+  ball(head,0,-.1,.51,.055,.055,.05,SKIN);
+
+  const smile=mesh(
+    head,
+    new THREE.TorusGeometry(.065,.012,6,16,Math.PI),
+    0x92534a,0,-.2,.47
+  );
+
+  smile.rotation.z=Math.PI;
+
+  if(opt.hat) {
+
+    mesh(
+      head,
+      new THREE.SphereGeometry(
+        .55,16,10,0,Math.PI*2,0,Math.PI*.52
+      ),
+      0xe8b64d,0,.08,0
+    );
+
+    ball(head,0,.07,.45,.4,.045,.28,0xe8b64d);
+
+  }
+
+  if(opt.bag) {
+
+    const b=cap(g,.24,.25,0,1,-.3,0xc88843);
+
+    b.scale.z=.7;
+
+    for(const s of [-1,1]) {
+
+      box(g,.05,.43,.05,s*.16,1,.25,0xc88843);
+
+    }
+
+  }
+
+  return {g,head,arms,legs};
+
+}
+
+// ==============================
+// 十四、寵物小狗
+// ==============================
+
+function dog(parent) {
+
+  const g=group(parent);
+
+  ball(g,0,.37,0,.28,.28,.43,0xb98751);
+
+  ball(g,0,.6,.35,.27,.27,.27,0xb98751);
+
+  ball(g,0,.54,.6,.14,.1,.14,WHITE);
+
+  ball(g,0,.57,.71,.07,.06,.06,BLACK);
+
+  eyes(g,.12,.67,.55,.045);
+
+  for(const s of [-1,1]) {
+
+    cap(g,.08,.16,s*.23,.65,.34,WOOD);
+
+  }
+
+  const legs=legs4(g,.17,.22,.3,.07,0xb98751);
+
+  const tail=group(g,0,.48,-.4);
+
+  rod(tail,[0,0,0],[0,.27,-.25],.055,WOOD);
+
+  return {g,legs,tail};
+
+}
+
+// ==============================
+// 十五、自行車
+// ==============================
+
+function bike(parent,color) {
+
+  const g=group(parent);
+
+  const wheels=[];
+
+  for(const z of [-.95,.95]) {
+
+    const w=group(g,0,.52,z);
+
+    const t=mesh(
+      w,
+      geo("tire",()=>new THREE.TorusGeometry(.46,.065,6,20)),
+      BLACK
+    );
+
+    t.rotation.y=Math.PI/2;
+
+    for(let i=0;i<5;i++) {
+
+      const s=box(w,.025,.82,.025,0,0,0,0x9da8af);
+
+      s.rotation.x=i*Math.PI/5;
+
+    }
+
+    wheels.push(w);
+
+  }
+
+  const A=[0,.52,-.95];
+  const B=[0,.52,.95];
+  const C=[0,1.15,-.3];
+  const D=[0,1.1,.65];
+  const E=[0,.5,0];
+
+  for(const [a,b] of [
+    [A,C],[A,E],[C,E],
+    [C,D],[D,E],[D,B]
+  ]) {
+
+    rod(g,a,b,.06,color);
+
+  }
+
+  box(g,.35,.12,.45,0,1.24,-.3,BLACK);
+
+  rod(g,D,[0,1.6,.75],.06,BLACK);
+
+  box(g,.8,.07,.07,0,1.6,.75,BLACK);
+
+  const crank=group(g,0,.5,0);
+
+  for(const s of [-1,1]) {
+
+    rod(crank,[s*.22,0,0],[s*.22,s*.25,0],.04,BLACK);
+
+    box(crank,.2,.07,.15,s*.31,s*.25,0,BLACK);
+
+  }
+
+  return {wheels,crank};
+
+}
+
+// ==============================
+// 十六、人物與行走動畫
+// ==============================
+
+function makeActor(x,z,opt,cycling=false) {
+
+  const g=group(scene,x,.08,z);
+
+  const h=human(g,opt);
+
+  const b=cycling?bike(g,opt.shirt):null;
+
+  let d=null;
+
+  if(cycling) {
+
+    h.g.position.set(0,.65,-.3);
+
+    h.g.rotation.x=.25;
+
+  }else if(opt.pet) {
+
+    d=dog(g);
+
+    d.g.position.set(.85,0,-.65);
+
+  }
+
+  return {
+    g,h,b,d,
+    r:cycling?1.35:d?1.25:.65,
+    phase:0,
+    blend:0,
+    wait:0,
+    side:1
+  };
+
+}
+
+function dogPose(d,moving,t) {
+
+  d.legs.forEach((l,i)=>{
+
+    l.rotation.x=moving
+      ?Math.sin(t*1.5)*((i===0||i===3)?1:-1)*.35
+      :0;
+
+  });
+
+  d.tail.rotation.z=Math.sin(time*11)*.45;
+
+}
+
+function pose(a,moving,dt) {
+
+  if(moving)a.phase+=dt*9;
+
+  a.blend+=((moving?1:0)-a.blend)
+    *Math.min(1,dt*12);
+
+  const s=Math.sin(a.phase)*.55*a.blend;
+
+  if(a.b) {
+
+    a.h.arms.forEach(l=>{
+
+      l.rotation.x=-1.5;
+
+    });
+
+    a.h.legs[0].rotation.x=-.9+s;
+
+    a.h.legs[1].rotation.x=-.9-s;
+
+    if(moving) {
+
+      a.b.crank.rotation.x+=dt*6;
+
+      a.b.wheels.forEach(w=>{
+
+        w.rotation.x+=dt*7;
+
+      });
+
+    }
+
+  }else {
+
+    a.h.legs[0].rotation.x=s;
+    a.h.legs[1].rotation.x=-s;
+
+    a.h.arms[0].rotation.x=-s;
+    a.h.arms[1].rotation.x=s;
+
+    a.h.g.position.y=Math.abs(s)*.08;
+
+  }
+
+  if(a.d)dogPose(a.d,moving,a.phase);
+
+}
+
+// ==============================
+// 十七、地面碰撞偵測
+// ==============================
+
+function safe(x,z,r=.65) {
+
+  if(Math.hypot(x,z)+r>R-.25) {
+
+    return false;
+
+  }
+
+  for(const b of solids) {
+
+    if(b.r!==undefined) {
+
+      if(Math.hypot(x-b.x,z-b.z)<r+b.r) {
+
+        return false;
+
+      }
+
+    }else {
+
+      const dx=Math.max(0,Math.abs(x-b.x)-b.w);
+
+      const dz=Math.max(0,Math.abs(z-b.z)-b.d);
+
+      if(Math.hypot(dx,dz)<r) {
+
+        return false;
+
+      }
+
+    }
+
+  }
+
+  return true;
+
+}
+
+function segment(x,z,nx,nz,r=.65) {
+
+  const n=Math.max(
+    1,
+    Math.ceil(Math.hypot(nx-x,nz-z)/.2)
+  );
+
+  for(let i=0;i<=n;i++) {
+
+    if(!safe(
+      x+(nx-x)*i/n,
+      z+(nz-z)*i/n,
+      r
+    )) {
+
+      return false;
+
+    }
+
+  }
+
+  return true;
+
+}
+
+// ==============================
+// 十八、人物互相避障
+// ==============================
+
+function occupied(a,x,z) {
+
+  const p=a.g.position;
+
+  for(const b of npcs) {
+
+    if(a===b)continue;
+
+    const next=Math.hypot(
+      x-b.g.position.x,
+      z-b.g.position.z
+    );
+
+    const old=Math.hypot(
+      p.x-b.g.position.x,
+      p.z-b.g.position.z
+    );
+
+    if(
+      next<a.r+b.r+.06 &&
+      next<=old+.0001
+    ) {
+
+      return true;
+
+    }
+
+  }
+
+  if(active&&player&&a!==player) {
+
+    const q=player.g.position;
+
+    if(
+      Math.hypot(x-q.x,z-q.z)<a.r+player.r+.06 &&
+      Math.hypot(x-q.x,z-q.z)<=
+        Math.hypot(p.x-q.x,p.z-q.z)+.0001
+    ) {
+
+      return true;
+
+    }
+
+  }
+
+  return false;
+
+}
+
+function move(a,dx,dz,speed,dt,keyboard=false) {
+
+  const p=a.g.position;
+
+  const d=Math.hypot(dx,dz);
+
+  if(d<.015)return false;
+
+  const angle=Math.atan2(dx,dz);
+
+  const step=Math.min(d,speed*dt);
+
+  const options=keyboard
+    ?[0,Math.PI/4,-Math.PI/4]
+    :[0,Math.PI/4,-Math.PI/4,Math.PI/2,-Math.PI/2];
+
+  for(const off of options) {
+
+    const v=angle+off;
+
+    const x=p.x+Math.sin(v)*step;
+
+    const z=p.z+Math.cos(v)*step;
+
+    if(!segment(p.x,p.z,x,z,a.r))continue;
+
+    if(occupied(a,x,z))continue;
+
+    p.x=x;
+    p.z=z;
+
+    const diff=Math.atan2(
+      Math.sin(v-a.g.rotation.y),
+      Math.cos(v-a.g.rotation.y)
+    );
+
+    a.g.rotation.y+=diff*Math.min(1,dt*12);
+
+    return true;
+
+  }
+
+  return false;
+
+}
+
+// ==============================
+// 十九、A星自動尋路
+// ==============================
+
+function gx(i) {
+
+  return i%W*CELL-R;
+
+}
+
+function gz(i) {
+
+  return Math.floor(i/W)*CELL-R;
+
+}
+
+function idx(x,z) {
+
+  const a=Math.round((x+R)/CELL);
+  const b=Math.round((z+R)/CELL);
+
+  return a>=0&&a<W&&b>=0&&b<W
+    ?b*W+a:-1;
+
+}
+
+function makeGrid() {
+
+  W=Math.round(2*R/CELL)+1;
+
+  N=W*W;
+
+  grid=new Uint8Array(N);
+
+  for(let i=0;i<N;i++) {
+
+    grid[i]=safe(gx(i),gz(i),.75)?1:0;
+
+  }
+
+}
+
+function nearest(x,z) {
+
+  let best=-1;
+  let dist=Infinity;
+
+  for(let dx=-3;dx<=3;dx++) {
+
+    for(let dz=-3;dz<=3;dz++) {
+
+      const i=idx(x+dx*CELL,z+dz*CELL);
+
+      if(i<0||!grid[i])continue;
+
+      const d=Math.hypot(gx(i)-x,gz(i)-z);
+
+      if(d<dist&&segment(x,z,gx(i),gz(i))) {
+
+        best=i;
+        dist=d;
+
+      }
+
+    }
+
+  }
+
+  return best;
+
+}
+
+function astar(s,g,avoid=false) {
+
+  if(s<0||g<0)return null;
+
+  const cost=new Float32Array(N).fill(Infinity);
+
+  const prev=new Int32Array(N).fill(-1);
+
+  const closed=new Uint8Array(N);
+
+  const heap=[];
+
+  const h=i=>
+    Math.abs(i%W-g%W)+
+    Math.abs(Math.floor(i/W)-Math.floor(g/W));
+
+  function push(i,f) {
+
+    let k=heap.length;
+
+    heap.push({i,f});
+
+    while(k>0) {
+
+      const p=(k-1)>>1;
+
+      if(heap[p].f<=f)break;
+
+      heap[k]=heap[p];
+
+      k=p;
+
+    }
+
+    heap[k]={i,f};
+
+  }
+
+  function pop() {
+
+    const first=heap[0];
+
+    const last=heap.pop();
+
+    if(heap.length) {
+
+      let k=0;
+
+      while(k*2+1<heap.length) {
+
+        let c=k*2+1;
+
+        if(c+1<heap.length&&heap[c+1].f<heap[c].f) {
+
+          c++;
+
+        }
+
+        if(heap[c].f>=last.f)break;
+
+        heap[k]=heap[c];
+
+        k=c;
+
+      }
+
+      heap[k]=last;
+
+    }
+
+    return first.i;
+
+  }
+
+  cost[s]=0;
+
+  push(s,h(s));
+
+  while(heap.length) {
+
+    const i=pop();
+
+    if(closed[i])continue;
+
+    closed[i]=1;
+
+    if(i===g) {
+
+      const p=[];
+
+      for(let j=g;j!==-1;j=prev[j]) {
+
+        p.push([gx(j),gz(j)]);
+
+      }
+
+      return p.reverse();
+
+    }
+
+    const x=i%W;
+    const z=Math.floor(i/W);
+
+    for(const [dx,dz] of [
+      [1,0],[-1,0],[0,1],[0,-1]
+    ]) {
+
+      const nx=x+dx;
+      const nz=z+dz;
+
+      if(nx<0||nx>=W||nz<0||nz>=W)continue;
+
+      const j=nz*W+nx;
+
+      if(
+        !grid[j] ||
+        closed[j] ||
+        !segment(gx(i),gz(i),gx(j),gz(j))
+      )continue;
+
+      const extra=avoid&&npcs.some(a=>
+        Math.hypot(
+          gx(j)-a.g.position.x,
+          gz(j)-a.g.position.z
+        )<2
+      )?6:0;
+
+      const c=cost[i]+1+extra;
+
+      if(c<cost[j]) {
+
+        cost[j]=c;
+
+        prev[j]=i;
+
+        push(j,c+h(j));
+
+      }
+
+    }
+
+  }
+
+  return null;
+
+}
+
+function plan(x,z,avoid=false) {
+
+  const p=player.g.position;
+
+  if(!safe(x,z))return false;
+
+  if(!avoid&&segment(p.x,p.z,x,z)) {
+
+    route=[[x,z]];
+
+    return true;
+
+  }
+
+  const path=astar(
+    nearest(p.x,p.z),
+    nearest(x,z),
+    avoid
+  );
+
+  if(!path)return false;
+
+  path.unshift([p.x,p.z]);
+
+  path.push([x,z]);
+
+  if(avoid) {
+
+    route=path.slice(1);
+
+    return true;
+
+  }
+
+  route=[];
+
+  let i=0;
+
+  while(i<path.length-1) {
+
+    let j=Math.min(i+18,path.length-1);
+
+    while(j>i+1&&!segment(...path[i],...path[j])) {
+
+      j--;
+
+    }
+
+    route.push(path[j]);
+
+    i=j;
+
+  }
+
+  return true;
+
+}
+
+function stopRoute() {
+
+  route=[];
+
+  goal=null;
+
+  if(marker)marker.visible=false;
+
+  stuck=retry=0;
+
+}
+
+// ==============================
+// 二十、NPC環形巡遊
+// ==============================
+
+function createNPCs() {
+
+  const shirts=[
+    0xdf6860,0x569bd8,0x7ab26c,
+    0xe8bd51,0xa27bcc
+  ];
+
+  const hairs=[
+    0x392a23,0x805333,0xc79862
+  ];
+
+  for(let i=0;i<24;i++) {
+
+    const ring=i<14?31:60;
+
+    const angle=(i<14?i/14:(i-14)/10)*Math.PI*2;
+
+    const cycle=i>=20;
+
+    const options={
+      shirt:shirts[i%5],
+      hair:hairs[i%3],
+      hat:i%3===0,
+      bag:i%2===0,
+      pet:i%7===0&&!cycle
+    };
+
+    const r=cycle?1.35:options.pet?1.25:.65;
+
+    let found=false;
+
+    for(let j=0;j<40;j++) {
+
+      const a=angle+j*.04;
+
+      const x=ring*Math.sin(a);
+      const z=ring*Math.cos(a);
+
+      if(!safe(x,z,r))continue;
+
+      if(npcs.some(n=>
+        Math.hypot(x-n.g.position.x,z-n.g.position.z)
+        <r+n.r+.1
+      ))continue;
+
+      const actor=makeActor(x,z,options,cycle);
+
+      actor.ring=ring;
+      actor.dir=i%2?1:-1;
+      actor.angle=a+actor.dir*.12;
+      actor.speed=cycle?3.7:1.8;
+
+      npcs.push(actor);
+
+      found=true;
+
+      break;
+
+    }
+
+    if(!found)continue;
+
+  }
+
+}
+
+function updateNPC(a,dt) {
+
+  const p=a.g.position;
+
+  let x=a.ring*Math.sin(a.angle);
+  let z=a.ring*Math.cos(a.angle);
+
+  if(Math.hypot(x-p.x,z-p.z)<.25) {
+
+    a.angle+=a.dir*.12;
+
+    x=a.ring*Math.sin(a.angle);
+    z=a.ring*Math.cos(a.angle);
+
+  }
+
+  const moving=move(a,x-p.x,z-p.z,a.speed,dt);
+
+  a.wait=moving?0:a.wait+dt;
+
+  if(a.wait>1.6) {
+
+    a.dir=-a.dir;
+
+    a.angle=Math.atan2(p.x,p.z)+a.dir*.15;
+
+    a.wait=0;
+
+  }
+
+  pose(a,moving,dt);
+
+}
+
+// ==============================
+// 二十一、六個集章考題
+// ==============================
+
+function createStamps() {
+
+  const questions=[
+    {zone:5,title:"企鵝館",question:"企鵝在水中主要靠什麼推進？",options:["翅膀","尾巴","嘴巴","腹部"],answer:0,explanation:"企鵝用鰭狀的翅膀在水中推進。"}, // 新增第六站
+
+    {
+      zone:2,
+      title:"大猩猩森林區",
+      question:"大猩猩平常主要吃什麼？",
+      options:[
+        "魚類",
+        "植物的葉子、莖和果實",
+        "石頭",
+        "大型哺乳類"
+      ],
+      answer:1,
+      explanation:"大猩猩主要以植物的葉子、莖及果實為食。"
+    },
+
+    {
+      zone:6,
+      title:"大貓熊館",
+      question:"大貓熊最主要的食物是什麼？",
+      options:[
+        "竹子",
+        "魚類",
+        "肉類",
+        "海草"
+      ],
+      answer:0,
+      explanation:"竹子是大貓熊最主要的食物。"
+    },
+
+    {
+      zone:4,
+      title:"河馬生態區",
+      question:"河馬白天待在水裡的主要好處是什麼？",
+      options:[
+        "練習飛行",
+        "捕捉海魚",
+        "保持身體涼爽",
+        "在水下呼吸"
+      ],
+      answer:2,
+      explanation:"河馬白天常待在水中，有助於降溫並保護皮膚。"
+    },
+
+    {
+      zone:9,
+      title:"熱帶鳥園",
+      question:"通常哪一種孔雀會開屏吸引配偶？",
+      options:[
+        "幼鳥",
+        "雌孔雀",
+        "所有鳥類",
+        "雄孔雀"
+      ],
+      answer:3,
+      explanation:"雄孔雀會利用華麗的尾上覆羽開屏展示，以吸引雌孔雀。"
+    },
+
+    {
+      zone:11,
+      title:"爬蟲動物區",
+      question:"下列哪一種動物屬於爬蟲類？",
+      options:[
+        "青蛙",
+        "鱷魚",
+        "企鵝",
+        "河馬"
+      ],
+      answer:1,
+      explanation:"鱷魚屬於爬蟲類，青蛙則屬於兩棲類。"
+    }
+
+  ];
+
+  const orange=new THREE.MeshBasicMaterial({
+    color:0xf28b19,
+    side:THREE.DoubleSide,
+    depthWrite:false
+  });
+
+  questions.forEach((q,i)=>{
+
+    const a=(q.zone+.5)*2*Math.PI/15;
+
+    let x=34*Math.sin(a);
+    let z=34*Math.cos(a);
+
+    // 尋找沒有障礙物的集章位置
+
+    for(let j=0;j<30;j++) {
+
+      const radius=34-j*.2;
+
+      const xx=radius*Math.sin(a);
+      const zz=radius*Math.cos(a);
+
+      if(safe(xx,zz,1.6)) {
+
+        x=xx;
+        z=zz;
+
+        break;
+
+      }
+
+    }
+
+    // 建立空心橘色圓圈
+
+    const ring=mesh(
+      scene,
+      new THREE.RingGeometry(1.1,1.55,64),
+      orange,x,.085,z
+    );
+
+    ring.rotation.x=-Math.PI/2;
+
+    ring.castShadow=false;
+
+    ring.receiveShadow=false;
+
+    // 建立實心橘色圓圈
+
+    const fill=mesh(
+      scene,
+      new THREE.CircleGeometry(1.55,64),
+      orange,x,.086,z
+    );
+
+    fill.rotation.x=-Math.PI/2;
+
+    fill.castShadow=false;
+
+    fill.receiveShadow=false;
+
+    fill.visible=false;
+
+    // 建立集章點編號
+
+    const label=tag(
+      "集章 "+(i+1),
+      "#e98b22",2.6
+    );
+
+    label.position.set(x,2.5,z);
+
+    scene.add(label);
+
+    stamps.push({
+      ...q,
+      x,z,
+      ring,fill,label,
+      state:"pending",
+      armed:true
+    });
+
+  });
+
+  renderStamps();
+
+}
+
+// ==============================
+// 二十二、左上角集章進度
+// ==============================
+
+function renderStamps() {
+
+  const list=$("stampList");
+
+  list.replaceChildren();
+
+  stamps.forEach((s,i)=>{
+
+    const row=document.createElement("div");
+
+    row.className="stampRow";
+
+    const symbol=document.createElement("span");
+
+    symbol.className="symbol "+(
+      s.state==="ok"?"correct":
+      s.state==="wrong"?"wrong":"pending"
+    );
+
+    symbol.textContent=
+      s.state==="ok"?"✓":
+      s.state==="wrong"?"✕":String(i+1);
+
+    const title=document.createElement("span");
+
+    title.textContent=(i+1)+". "+s.title;
+
+    row.title=title.textContent; row.append(symbol);
+
+    list.appendChild(row);
+
+  });
+
+  const count=stamps.filter(s=>s.state==="ok").length;
+
+  $("stampCount").textContent=
+    ""+count+" / 6";
+
+  $("first").textContent=stamps.filter(t=>t.state==="ok"&&t.tries===1).length;
+  $("stampBar").value=count;
+
+  if(count===6) {
+
+    $("stampCount").textContent=
+      "✓ 6 / 6";
+
+  }
+
+}
+
+// ==============================
+// 二十三、進入集章點
+// ==============================
+
+function checkStamps() {
+
+  if(!active||quizOpen||!player)return;
+
+  const p=player.g.position;
+
+  for(const s of stamps) {
+
+    const distance=Math.hypot(p.x-s.x,p.z-s.z);
+
+    // 離開圓圈後才能重新挑戰
+
+    if(distance>2.05) {
+
+      s.armed=true;
+
+    }
+
+    // 已答對的集章點不再觸發
+
+    if(s.state==="ok")continue;
+
+    // 玩家進入圓圈
+
+    if(distance<1.45&&s.armed) {
+
+      s.armed=false;
+
+      openQuiz(s);
+
+      break;
+
+    }
+
+  }
+
+}
+
+// ==============================
+// 二十四、顯示四選一考題
+// ==============================
+
+function openQuiz(s) {
+
+  quizOpen=true;
+
+  currentStamp=s;
+
+  // 停止玩家所有移動
+
+  stopRoute();
+
+  keys.clear();
+
+  player.blend=0;
+
+  pose(player,false,1);
+
+  $("quizTitle").textContent=
+    "動物知識集章｜"+s.title;
+
+  $("question").textContent=s.question;
+
+  $("answers").replaceChildren();
+
+  $("result").textContent="";
+
+  $("closeQuiz").hidden=true;
+
+  const letters=["A","B","C","D"];
+
+  s.options.forEach((text,i)=>{
+
+    const button=document.createElement("button");
+
+    button.type="button";
+
+    button.className="answer";
+
+    button.textContent=letters[i]+". "+text;
+
+    button.onclick=()=>answerQuestion(i);
+
+    $("answers").appendChild(button);
+
+  });
+
+  $("quiz").hidden=false;
+
+}
+
+// ==============================
+// 二十五、判斷考題答案
+// ==============================
+
+function answerQuestion(i) {
+
+  if(!currentStamp)return;
+
+  const s=currentStamp;
+
+  const buttons=[
+    ...$("answers").querySelectorAll("button")
+  ];
+
+  if(buttons.some(b=>b.disabled))return;
+
+  buttons.forEach(b=>b.disabled=true);
+
+  s.tries++; // 計算作答次數
+  const correct=i===s.answer;
+
+  if(correct) {
+
+    // 答對記錄
+
+    s.state="ok";
+    const done=stamps.filter(t=>t.state==="ok"); // 統計答對題目
+    if(ready)socket.emit('progress',{correct:done.length,firstTry:done.filter(t=>t.tries===1).length}); // 送出累計進度
+
+    // 空心變為實心橘色圓圈
+
+    s.ring.visible=false;
+
+    s.fill.visible=true;
+
+    buttons[i].classList.add("rightAnswer");
+
+    $("result").style.color="#248b48";
+
+    $("result").textContent=
+      "✓ 答對了！"+s.explanation;
+
+    $("status").textContent=
+      "已完成 "+s.title+" 集章！";
+
+  }else {
+
+    // 答錯記錄
+
+    s.state="wrong";
+
+    s.ring.visible=true;
+
+    s.fill.visible=false;
+
+    buttons[i].classList.add("wrongAnswer");
+
+    $("result").style.color="#d74747";
+
+    $("result").textContent=
+      "✕ 答錯了！離開集章點後，可以再回來挑戰。";
+
+    $("status").textContent=
+      "尚未完成，請重新挑戰。";
+
+  }
+
+  renderStamps();
+
+  $("closeQuiz").hidden=false;
+
+}
+
+// ==============================
+// 二十六、關閉考題
+// ==============================
+
+function closeQuiz() {
+
+  $("quiz").hidden=true;
+
+  quizOpen=false;
+
+  currentStamp=null;
+
+  // 保證答題後留在原本位置
+
+  keys.clear();
+
+  stopRoute();
+
+  const count=stamps.filter(s=>s.state==="ok").length;
+
+  if(count===6) {
+
+    quizOpen=true;
+
+    $("completeText").textContent=
+      "恭喜 "+$("playerName").textContent+"！";
+
+    $("complete").hidden=false;
+
+  }
+
+}
+
+// ==============================
+// 二十七、重新設定集章任務
+// ==============================
+
+function resetStamps() {
+
+  for(const s of stamps) {
+
+    s.state="pending"; s.tries=0; // 清空作答次數
+
+    s.ring.visible=true;
+
+    s.fill.visible=false;
+
+    s.armed=true;
+
+  }
+
+  quizOpen=false;
+
+  currentStamp=null;
+
+  $("quiz").hidden=true;
+
+  $("complete").hidden=true;
+
+  renderStamps();
+
+}
+
+// ==============================
+// 二十八、開始遊戲
+// ==============================
+
+const multiplayer=typeof window.io==='function' && location.protocol!=='file:'; // 檢查伺服器提供的連線程式
+const socket=multiplayer?io({autoConnect:false}):{on(){},disconnect(){},connect(){}}; // 離線時仍可啟動遊戲
+if(!multiplayer){ // 清楚標記單機模式
+  $('online').textContent='單機模式'; // 顯示連線狀態
+  $('send').hidden=true; $('teacher').hidden=true; // 隱藏需要伺服器的操作
+  $('scores').textContent='多人模式才會記錄排名'; // 說明限制
+  $('log').textContent='要和同學聊天，請先在專案資料夾執行 bash Start.command，再開啟終端機顯示的網址。'; // 提示啟動方式
+  $('start').textContent='開始單機遊戲'; // 提示目前模式
+} // 完成單機設定
+socket.on('connect_error',()=>{$('online').textContent='連線失敗，正在重試'}); // 顯示失敗狀態
+ // 按開始後才加入同站伺服器
+const others=new Map(); // 保存其他玩家模型
+let profile,ready=false; // 記住角色及連線狀態
+function line(name,message){ // 加入一行純文字
+  const log=$('log'),row=document.createElement(name?'div':'small'); // 分開通知與發言
+  if(name){const b=document.createElement('b');b.textContent=name+'　';row.append(b)} // 安全顯示暱稱
+  row.append(document.createTextNode(message)); // 避免執行使用者輸入的標籤
+  log.append(row); // 加到最下方
+  while(log.childElementCount>100)log.firstChild.remove(); // 最多保留一百行
+  log.scrollTop=log.scrollHeight; // 自動捲到最新訊息
+  if($('chatBody').hidden)$('toggle').textContent='全園聊天室 • 新訊息'; // 提醒未讀
+} // 結束顯示
+socket.on('notice',text=>line('',text)); // 入園通知
+socket.on('chat',m=>line(m.nickname,m.message)); // 接收所有發言
+$('toggle').onclick=()=>{ // 切換聊天室
+  const hidden=$('chatBody').hidden=!$('chatBody').hidden; // 收合或展開
+  $('toggle').textContent=hidden?'全園聊天室 ＋':'全園聊天室 −'; // 顯示狀態
+  $('toggle').setAttribute('aria-expanded',String(!hidden)); // 更新閱讀器資訊
+  $('log').scrollTop=$('log').scrollHeight; // 回到最新發言
+}; // 結束切換
+$('msg').onfocus=()=>keys.clear(); // 停止走路
+$('send').onsubmit=e=>{ // 按鈕與回車共用
+  e.preventDefault(); // 避免重新載入
+  const field=$('msg'),message=field.value.trim(); // 讀取文字
+  if(!message)return; // 忽略空白
+  if(!ready)return line('','尚未連線，請稍候'); // 不傳離線訊息
+  field.value='';field.focus(); // 準備繼續輸入
+  socket.timeout(5000).emit('chat',{message},(err,res)=>{ // 等待伺服器回覆
+    if(err||!res?.ok){line('','傳送未確認，請稍候再試');if(!field.value)field.value=message} // 保留失敗訊息
+  }); // 完成送出
+}; // 結束輸入處理
+socket.on('connect',()=>{ // 建立或恢復連線
+  socket.emit('join',profile,({ok})=>{ // 送出名稱與角色
+    ready=ok; // 確認加入成功
+    $('online').textContent=ok?'已連線':'加入失敗，請重新設定暱稱'; // 顯示連線結果
+    if(ok) resetStamps(); // 新連線重新開始計時
+  }); // 結束確認
+}); // 結束連線處理
+function removePeer(a){ // 清除離線角色
+  scene.remove(a.g); // 自場景移除
+  a.label.material.map.dispose(); // 釋放名牌貼圖
+  a.label.material.dispose(); // 釋放名牌材質
+} // 結束移除
+socket.on('disconnect',()=>{ // 處理斷線
+  ready=false; // 暫停送出資料
+  others.forEach(removePeer); // 移除遠端模型
+  others.clear(); // 清空名單
+  $('online').textContent='已離線，重連後重新計時與集章'; // 通知玩家
+}); // 結束斷線處理
+setInterval(()=>{ // 定期回報
+  if(!ready||!active)return; // 等待加入
+  const {x,z}=player.g.position,y=player.g.rotation.y; // 讀取本機座標
+  $('coords').textContent='即時座標　X '+x.toFixed(1)+'　Z '+z.toFixed(1); // 更新座標
+  socket.volatile.emit('move',{x,z,facing:Math.atan2(Math.sin(y),Math.cos(y))}); // 正規化面向
+},100); // 每秒十次
+socket.on('players',list=>{ // 接收位置
+  if(!ready)return; // 略過尚未加入者
+  $('online').textContent='連線中 · '+list.length+' 人在線'; // 顯示人數
+  const ids=new Set(list.map(p=>p.id)); // 建立在線名單
+  for(const [id,a] of others)if(!ids.has(id)){removePeer(a);others.delete(id)} // 清理離線角色
+  for(const p of list){ // 同步其他玩家
+    if(p.id===socket.id)continue; // 跳過自己
+    let a=others.get(p.id); // 找出模型
+    if(!a){ // 首次看到玩家
+      a=makeActor(p.x,p.z,{shirt:0xff8555,hair:0x483126,hat:!!(p.character&1),bag:!!(p.character&2)}); // 用橘衣辨識隊友
+      a.label=tag(p.nickname,'#b44522',3.6); // 製作名牌
+      a.label.position.set(0,2.95,0); // 放在頭上
+      a.g.add(a.label); // 掛上名牌
+      others.set(p.id,a); // 保存模型
+    } // 完成建立
+    a.g.position.set(p.x,.08,p.z); // 同步位置
+    a.g.rotation.y=p.facing; // 同步方向
+  } // 完成更新
+}); // 結束位置處理
+socket.on('rank',rows=>{ // 接收排名
+  $('total').textContent=rows.length+' 人'; // 更新完賽人數
+  $('scores').textContent=rows.map(r=>r.place+'. '+r.nickname+' · '+(r.elapsedMs/1000).toFixed(2)+' 秒 · 首答對 '+r.firstTry+' 題').join('\n')||'尚無人完成'; // 安全顯示文字
+}); // 結束排名處理
+socket.on('reset',()=>{resetStamps();stopRoute();$('status').textContent='新一局開始！'}); // 同步新局
+$('teacher').onclick=()=>{ // 老師操作
+  const key=prompt('請輸入老師密碼，將清空所有人的成績'); // 只在操作時輸入
+  if(key&&ready)socket.emit('reset',{key},({ok})=>{if(!ok)alert('密碼錯誤或未設定')}); // 驗證結果
+}; // 結束老師操作
+
+function startGame(e) {
+
+  e.preventDefault();
+
+  keys.clear();
+
+  const opt={
+
+    shirt:parseInt($("shirt").value.slice(1),16),
+
+    hair:parseInt($("hair").value.slice(1),16),
+
+    hat:$("hat").checked,
+
+    bag:$("bag").checked
+
+  };
+
+  let x=0;
+  let z=62;
+  let found=false;
+
+  for(let i=0;i<20&&!found;i++) {
+
+    for(const dx of [Math.random()*8-4,0,-1,1,-2,2]) {
+
+      const zz=54-i*.5;
+
+      if(
+        safe(dx,zz) &&
+        !npcs.some(a=>
+          Math.hypot(
+            dx-a.g.position.x,
+            zz-a.g.position.z
+          )<a.r+1
+        )
+      ) {
+
+        x=dx;
+        z=zz;
+
+        found=true;
+
+        break;
+
+      }
+
+    }
+
+  }
+
+  if(!found) {
+
+    $("loadStatus").textContent=
+      "入口暫時擁擠，請再按一次開始遊戲。";
+
+    return;
+
+  }
+
+  if(player) {
+
+    scene.remove(player.g);
+
+    player.label.material.map.dispose();
+
+    player.label.material.dispose();
+
+  }
+
+  if(pet)scene.remove(pet.g);
+
+  player=makeActor(x,z,opt);
+
+  const name=$("nickname").value.trim()
+    ||"動物園探險家";
+
+  player.label=tag(name,"#294b3d",3.6);
+
+  player.label.position.set(0,2.95,0);
+
+  player.g.add(player.label);
+
+  pet=$("pet").checked?dog(scene):null;
+
+  if(pet) {
+
+    pet.g.position.set(x,.08,z+1);
+
+    if(!safe(x,z+1,.4)) {
+
+      pet.g.position.copy(player.g.position);
+
+    }
+
+  }
+
+  trail=[player.g.position.clone()];
+
+  profile={nickname:name,character:Number(opt.hat)+2*Number(opt.bag)}; // 用帽子與背包組合編號
+  socket.connect(); // 加入連線
+  active=follow=true;
+
+  stopRoute();
+
+  resetStamps();
+
+  zoom=36;
+
+  focus.set(x,1,z);
+
+  $("menu").hidden=true;
+
+  $("hud").hidden=false;
+
+  $("playerName").textContent=name;
+
+  $("status").textContent=
+    "尋找地圖上的六個橘色集章點！";
+
+}
+
+// ==============================
+// 二十九、玩家鍵盤移動
+// ==============================
+
+function updatePlayer(dt) {
+
+  if(!active||!player)return;
+
+  // 答題時角色完全停止
+
+  if(quizOpen) {
+
+    pose(player,false,dt);
+
+    return;
+
+  }
+
+  const p=player.g.position;
+
+  let moving=false;
+
+  const forward=
+    Number(keys.has("ArrowUp"))-
+    Number(keys.has("ArrowDown"));
+
+  const right=
+    Number(keys.has("ArrowRight"))-
+    Number(keys.has("ArrowLeft"));
+
+  retry=Math.max(0,retry-dt);
+
+  if(forward||right) {
+
+    stopRoute();
+
+    const dx=
+      -Math.sin(az)*forward+
+      Math.cos(az)*right;
+
+    const dz=
+      -Math.cos(az)*forward-
+      Math.sin(az)*right;
+
+    moving=move(
+      player,dx,dz,4.5,dt,true
+    );
+
+    $("status").textContent=moving
+      ?"正在探索動物園……"
+      :"前方有障礙物，請換個方向。";
+
+  }
+
+  // 滑鼠點擊自動尋路
+
+  else if(route.length) {
+
+    const q=route[0];
+
+    const dx=q[0]-p.x;
+
+    const dz=q[1]-p.z;
+
+    const before=Math.hypot(dx,dz);
+
+    if(before<.06) {
+
+      route.shift();
+
+    }else {
+
+      moving=move(player,dx,dz,4.5,dt);
+
+      const after=Math.hypot(q[0]-p.x,q[1]-p.z);
+
+      stuck=after<before-.003
+        ?Math.max(0,stuck-dt)
+        :stuck+dt;
+
+      if(stuck>.8&&retry===0&&goal) {
+
+        plan(...goal,true);
+
+        retry=1.5;
+
+      }
+
+      if(stuck>6) {
+
+        stopRoute();
+
+        $("status").textContent=
+          "道路暫時擁擠，請改用方向鍵。";
+
+      }
+
+    }
+
+    if(!route.length&&marker.visible) {
+
+      stopRoute();
+
+      $("status").textContent="已抵達目的地！";
+
+    }
+
+  }
+
+  pose(player,moving,dt);
+
+  // 檢查是否進入集章點
+
+  checkStamps();
+
+  if(quizOpen)return;
+
+  // 寵物跟隨玩家
+
+  if(pet) {
+
+    const last=trail[trail.length-1];
+
+    if(
+      moving &&
+      (!last||last.distanceTo(p)>.2)
+    ) {
+
+      trail.push(p.clone());
+
+    }
+
+    let walk=false;
+
+    if(trail.length>5) {
+
+      const q=trail[0];
+
+      const d=Math.hypot(
+        q.x-pet.g.position.x,
+        q.z-pet.g.position.z
+      );
+
+      if(d<.06) {
+
+        trail.shift();
+
+      }else {
+
+        const step=Math.min(d,5.2*dt);
+
+        const x=pet.g.position.x+
+          (q.x-pet.g.position.x)/d*step;
+
+        const z=pet.g.position.z+
+          (q.z-pet.g.position.z)/d*step;
+
+        if(segment(
+          pet.g.position.x,
+          pet.g.position.z,
+          x,z,.4
+        )) {
+
+          pet.g.rotation.y=Math.atan2(
+            x-pet.g.position.x,
+            z-pet.g.position.z
+          );
+
+          pet.g.position.x=x;
+
+          pet.g.position.z=z;
+
+          walk=true;
+
+        }
+
+      }
+
+    }
+
+    dogPose(pet,walk,time*9);
+
+  }
+
+}
+
+// ==============================
+// 三十、滑鼠與鍵盤操作
+// ==============================
+
+function controls(canvas) {
+
+  let down=null;
+  let lastX=0;
+  let drag=false;
+
+  const ray=new THREE.Raycaster();
+
+  const mouse=new THREE.Vector2();
+
+  const plane=new THREE.Plane(
+    new THREE.Vector3(0,1,0),-.02
+  );
+
+  canvas.addEventListener("pointerdown",e=>{
+
+    if(e.button!==0||quizOpen)return;
+
+    down={x:e.clientX,y:e.clientY};
+
+    lastX=e.clientX;
+
+    drag=false;
+
+    canvas.setPointerCapture(e.pointerId);
+
+  });
+
+  canvas.addEventListener("pointermove",e=>{
+
+    if(!down)return;
+
+    if(Math.hypot(
+      e.clientX-down.x,
+      e.clientY-down.y
+    )>6)drag=true;
+
+    if(drag) {
+
+      az-=(e.clientX-lastX)*.008;
+
+      el=50-30*Math.max(
+        0,Math.min(1,e.clientY/window.innerHeight)
+      );
+
+    }
+
+    lastX=e.clientX;
+
+  });
+
+  canvas.addEventListener("pointerup",e=>{
+
+    if(!down)return;
+
+    const click=!drag&&Math.hypot(
+      e.clientX-down.x,
+      e.clientY-down.y
+    )<=6;
+
+    down=null;
+
+    if(!click||!active||quizOpen)return;
+
+    const b=canvas.getBoundingClientRect();
+
+    mouse.set(
+      2*(e.clientX-b.left)/b.width-1,
+      1-2*(e.clientY-b.top)/b.height
+    );
+
+    ray.setFromCamera(mouse,camera);
+
+    const q=new THREE.Vector3();
+
+    if(
+      !ray.ray.intersectPlane(plane,q) ||
+      !safe(q.x,q.z)
+    ) {
+
+      $("status").textContent=
+        "此處為水面或障礙物，不能前往。";
+
+      return;
+
+    }
+
+    if(plan(q.x,q.z)) {
+
+      goal=[q.x,q.z];
+
+      stuck=retry=0;
+
+      marker.position.set(q.x,.13,q.z);
+
+      marker.visible=true;
+
+      $("status").textContent="正在前往目的地……";
+
+    }else {
+
+      $("status").textContent="找不到安全路線。";
+
+    }
+
+  });
+
+  canvas.addEventListener("pointercancel",()=>{
+
+    down=null;
+
+  });
+
+  canvas.addEventListener("wheel",e=>{
+
+    e.preventDefault();
+
+    if(quizOpen)return;
+
+    zoom=Math.max(
+      12,
+      Math.min(330,zoom*Math.exp(e.deltaY*.001))
+    );
+
+  },{passive:false});
+
+  window.addEventListener("keydown",e=>{
+    if(e.target===$("msg")||e.isComposing)return; // 打字不移動
+
+    if(![
+      "ArrowUp","ArrowDown","ArrowLeft","ArrowRight"
+    ].includes(e.key))return;
+
+    if(!active)return;
+
+    e.preventDefault();
+
+    if(quizOpen||e.repeat&&!keys.has(e.key))return;
+
+    keys.add(e.key);
+
+  });
+
+  window.addEventListener("keyup",e=>{
+
+    keys.delete(e.key);
+
+  });
+
+  window.addEventListener("blur",()=>keys.clear());
+
+  document.addEventListener("visibilitychange",()=>{
+
+    if(document.hidden)keys.clear();
+
+  });
+
+  $("form").addEventListener("submit",startGame);
+
+  $("follow").onclick=()=>{
+
+    follow=true;
+
+    zoom=36;
+
+  };
+
+  $("overview").onclick=()=>{
+
+    follow=false;
+
+    zoom=215;
+
+  };
+
+  $("reset").onclick=()=>{
+    $("log").replaceChildren(); $("msg").value=""; // 清除前一位使用者的聊天紀錄
+    socket.disconnect(); // 離開本局
+
+    active=false;
+
+    keys.clear();
+
+    stopRoute();
+
+    resetStamps();
+
+    $("menu").hidden=false;
+
+    $("hud").hidden=true;
+
+  };
+
+  $("closeQuiz").onclick=closeQuiz;
+
+  $("continueGame").onclick=()=>{
+
+    $("complete").hidden=true;
+
+    quizOpen=false;
+
+    keys.clear();
+
+    stopRoute();
+
+    $("status").textContent=
+      "恭喜完成所有任務！可以繼續探索。";
+
+  };
+
+}
+
+// ==============================
+// 三十一、初始化遊戲
+// ==============================
+
+function setup(p) {
+
+  p.noCanvas();
+
+  try {
+
+    scene=new THREE.Scene();
+
+    scene.background=new THREE.Color(0xbfe8f7);
+
+    camera=new THREE.PerspectiveCamera(
+      42,
+      p.windowWidth/p.windowHeight,
+      .1,800
+    );
+
+    renderer=new THREE.WebGLRenderer({
+      antialias:true
+    });
+
+    renderer.setPixelRatio(
+      Math.min(window.devicePixelRatio,1.5)
+    );
+
+    renderer.setSize(p.windowWidth,p.windowHeight);
+
+    renderer.shadowMap.enabled=true;
+
+    renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+
+    document.body.appendChild(renderer.domElement);
+
+    focus=new THREE.Vector3();
+
+    // 建立動物園地圖
+
+    buildMap();
+
+    // 建立六個集章點
+
+    createStamps();
+
+    // 建立尋路網格
+
+    makeGrid();
+
+    // 建立NPC遊客
+
+    createNPCs();
+
+    // 滑鼠移動目的地標記
+
+    marker=mesh(
+      scene,
+      new THREE.RingGeometry(.42,.63,28),
+      new THREE.MeshBasicMaterial({
+        color:0x50aaff,
+        side:THREE.DoubleSide,
+        depthWrite:false
+      })
+    );
+
+    marker.rotation.x=-Math.PI/2;
+
+    marker.castShadow=false;
+
+    marker.visible=false;
+
+    controls(renderer.domElement);
+
+    $("start").disabled=false;
+
+    $("loadStatus").textContent=
+      multiplayer?"園區已載入，請開始遊戲！":"單機預覽可遊玩六站。多人聊天請用 Start.command 啟動。";
+
+  }catch(e) {
+
+    console.error(e);
+
+    $("loadStatus").textContent=
+      "載入失敗："+e.message;
+
+  }
+
+}
+
+// ==============================
+// 三十二、每一幀更新
+// ==============================
+
+function draw(p) {
+
+  if(!renderer||!marker)return;
+
+  const dt=Math.min(p.deltaTime/1000,.05);
+
+  time+=dt;
+
+  // 更新水波
+
+  waves.forEach(a=>{
+
+    a.w.position.x=
+      a.x+Math.sin(time+a.phase)*.5;
+
+  });
+
+  // 更新動物動畫
+
+  animals.forEach(a=>{
+
+    animateAnimal(a,time);
+
+  });
+
+  // 更新NPC動畫
+
+  npcs.forEach(a=>{
+
+    updateNPC(a,dt);
+
+  });
+
+  // 更新玩家及集章判斷
+
+  updatePlayer(dt);
+
+  // 空心橘色集章點輕微脈動
+
+  stamps.forEach((s,i)=>{
+
+    if(s.state!=="ok") {
+
+      const scale=1+Math.sin(time*2+i)*.06;
+
+      s.ring.scale.set(scale,scale,1);
+
+    }
+
+  });
+
+  // 平滑攝影機
+
+  const q=follow&&player
+    ?player.g.position
+    :{x:0,z:0};
+
+  focus.lerp(
+    new THREE.Vector3(q.x,follow?1:0,q.z),
+    1-Math.exp(-dt*8)
+  );
+
+  const a=el*Math.PI/180;
+
+  // 讓全園視角在直立視窗也能看見地圖
+
+  const distance=follow
+    ?zoom
+    :zoom*Math.max(1,1/camera.aspect);
+
+  camera.position.set(
+
+    focus.x+distance*Math.cos(a)*Math.sin(az),
+
+    focus.y+distance*Math.sin(a),
+
+    focus.z+distance*Math.cos(a)*Math.cos(az)
+
+  );
+
+  camera.lookAt(focus);
+
+  renderer.render(scene,camera);
+
+}
+
+// ==============================
+// 三十三、視窗大小調整
+// ==============================
+
+function windowResized(p) {
+
+  if(!renderer)return;
+
+  camera.aspect=p.windowWidth/p.windowHeight;
+
+  camera.updateProjectionMatrix();
+
+  renderer.setSize(p.windowWidth,p.windowHeight);
+
+}
+
+// ==============================
+// 三十四、啟動p5.js遊戲
+// ==============================
+
+if(
+  typeof p5==="undefined" ||
+  typeof THREE==="undefined"
+) {
+
+  $("loadStatus").textContent=
+    "函式庫未成功載入，請確認網路後重新整理。";
+
+}else {
+
+  new p5(p=>{
+
+    p.setup=()=>setup(p);
+
+    p.draw=()=>draw(p);
+
+    p.windowResized=()=>windowResized(p);
+
+  });
+
+}
+
+})();
+
+</script>
+
+</body>
+</html>
