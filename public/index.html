@@ -2446,50 +2446,52 @@ function occupied(a,x,z) {
 
 }
 
-function move(a,dx,dz,speed,dt,keyboard=false) {
+// 只沿最短角度轉身，避免跨過正負半圈時繞遠路
+function turn(g,target,dt){
+  const angle=target-g.rotation.y;
+  const delta=Math.atan2(Math.sin(angle),Math.cos(angle));
+  g.rotation.y+=Math.sign(delta)*Math.min(7*dt,Math.abs(delta)*(1-Math.exp(-16*dt)));
+}
 
-  const p=a.g.position;
-
-  const d=Math.hypot(dx,dz);
-
-  if(d<.015)return false;
-
-  const angle=Math.atan2(dx,dz);
-
+// 將朝向障礙物的位移消掉，保留沿邊界的分量
+function move(a,dx,dz,speed,dt,keyboard=false){
+  const p=a.g.position,d=Math.hypot(dx,dz);
+  if(d<.001||dt<=0)return false;
   const step=Math.min(d,speed*dt);
-
-  const options=keyboard
-    ?[0,Math.PI/4,-Math.PI/4]
-    :[0,Math.PI/4,-Math.PI/4,Math.PI/2,-Math.PI/2];
-
-  for(const off of options) {
-
-    const v=angle+off;
-
-    const x=p.x+Math.sin(v)*step;
-
-    const z=p.z+Math.cos(v)*step;
-
-    if(!segment(p.x,p.z,x,z,a.r))continue;
-
-    if(occupied(a,x,z))continue;
-
-    p.x=x;
-    p.z=z;
-
-    const diff=Math.atan2(
-      Math.sin(v-a.g.rotation.y),
-      Math.cos(v-a.g.rotation.y)
-    );
-
-    a.g.rotation.y+=diff*Math.min(1,dt*12);
-
-    return true;
-
+  let vx=dx/d*step,vz=dz/d*step;
+  const clear=()=>segment(p.x,p.z,p.x+vx,p.z+vz,a.r)&&!occupied(a,p.x+vx,p.z+vz);
+  if(!clear()){
+    function clip(x,z,r,inside=false){
+      const len=Math.hypot(x,z);
+      if(len<1e-8)return;
+      const nx=x/len,nz=z/len;
+      const gap=inside?r-len:len-r;
+      const along=vx*nx+vz*nz;
+      if(along>=0||gap>step)return;
+      const correction=Math.max(0,-along-Math.max(0,gap-.001));
+      vx+=correction*nx;vz+=correction*nz;
+    }
+    clip(-p.x,-p.z,R-.25-a.r,true);
+    for(const b of solids){
+      let x=p.x-b.x,z=p.z-b.z;
+      if(b.r===undefined){
+        x-=Math.max(-b.w,Math.min(b.w,x));
+        z-=Math.max(-b.d,Math.min(b.d,z));
+      }
+      clip(x,z,a.r+(b.r||0));
+    }
+    function avoid(b){
+      if(b!==a)clip(p.x-b.g.position.x,p.z-b.g.position.z,a.r+b.r+.06);
+    }
+    npcs.forEach(avoid);
+    if(active&&player)avoid(player);
+    if(Math.hypot(vx,vz)<step*.13||vx*dx+vz*dz<=0||!clear())return false;
   }
-
-  return false;
-
+  // 自動行走時不允許離目標愈走愈遠
+  if(!keyboard&&Math.hypot(dx-vx,dz-vz)>=d)return false;
+  p.x+=vx;p.z+=vz;
+  turn(a.g,Math.atan2(vx,vz),dt);
+  return true;
 }
 
 // ==============================
@@ -2737,12 +2739,16 @@ function plan(x,z,avoid=false) {
 
   path.push([x,z]);
 
-  if(avoid) {
-
-    route=path.slice(1);
-
-    return true;
-
+  // 重新規劃後仍合併直線路段，但不穿過擋路的遊客
+  function openLeg(from,to){
+    if(!segment(...from,...to))return false;
+    if(!avoid)return true;
+    const dx=to[0]-from[0],dz=to[1]-from[1];
+    return !npcs.some(a=>{
+      const x=a.g.position.x-from[0],z=a.g.position.z-from[1];
+      const t=Math.max(0,Math.min(1,(x*dx+z*dz)/(dx*dx+dz*dz||1)));
+      return t>0&&Math.hypot(x-t*dx,z-t*dz)<a.r+player.r+.12;
+    });
   }
 
   route=[];
@@ -2753,7 +2759,7 @@ function plan(x,z,avoid=false) {
 
     let j=Math.min(i+18,path.length-1);
 
-    while(j>i+1&&!segment(...path[i],...path[j])) {
+    while(j>i+1&&!openLeg(path[i],path[j])) {
 
       j--;
 
@@ -2832,9 +2838,7 @@ function createNPCs() {
 
       const actor=makeActor(x,z,options,cycle);
 
-      actor.ring=ring;
-      actor.dir=i%2?1:-1;
-      actor.angle=a+actor.dir*.12;
+      actor.g.rotation.y=a+(i%2?1:-1)*Math.PI/2;
       actor.speed=cycle?3.7:1.8;
 
       npcs.push(actor);
@@ -2851,38 +2855,32 @@ function createNPCs() {
 
 }
 
-function updateNPC(a,dt) {
-
+// 遊客在暢通的步道間散步，抵達或遇阻時短暫停留
+function updateNPC(a,dt){
   const p=a.g.position;
-
-  let x=a.ring*Math.sin(a.angle);
-  let z=a.ring*Math.cos(a.angle);
-
-  if(Math.hypot(x-p.x,z-p.z)<.25) {
-
-    a.angle+=a.dir*.12;
-
-    x=a.ring*Math.sin(a.angle);
-    z=a.ring*Math.cos(a.angle);
-
+  a.pause=Math.max(0,(a.pause||0)-dt);
+  let moving=false;
+  if(!a.pause&&!a.dest){
+    for(let i=0;i<12;i++){
+      const angle=a.g.rotation.y+(Math.random()-.5)*(i<5?2.4:Math.PI*2);
+      const length=4+Math.random()*12;
+      const x=p.x+Math.sin(angle)*length,z=p.z+Math.cos(angle)*length;
+      if(segment(p.x,p.z,x,z,a.r)&&!occupied(a,x,z)){
+        a.dest={x,z};a.wait=0;break;
+      }
+    }
+    if(!a.dest)a.pause=.5+Math.random();
   }
-
-  const moving=move(a,x-p.x,z-p.z,a.speed,dt);
-
-  a.wait=moving?0:a.wait+dt;
-
-  if(a.wait>1.6) {
-
-    a.dir=-a.dir;
-
-    a.angle=Math.atan2(p.x,p.z)+a.dir*.15;
-
-    a.wait=0;
-
+  if(a.dest){
+    const dx=a.dest.x-p.x,dz=a.dest.z-p.z;
+    const d=Math.hypot(dx,dz);
+    if(d>.08)moving=move(a,dx,dz,a.speed,dt);
+    a.wait=moving?0:a.wait+dt;
+    if(d<=.08||a.wait>.65){
+      a.dest=null;a.pause=.25+Math.random()*(a.b ? .4 : 1.6);
+    }
   }
-
   pose(a,moving,dt);
-
 }
 
 // ==============================
@@ -3425,8 +3423,7 @@ socket.on('players',list=>{ // 接收位置
       a.g.add(a.label); // 掛上名牌
       others.set(p.id,a); // 保存模型
     } // 完成建立
-    a.g.position.set(p.x,.08,p.z); // 同步位置
-    a.g.rotation.y=p.facing; // 同步方向
+    a.target=p; // 收到座標後由每幀動畫平滑跟進
   } // 完成更新
 }); // 結束位置處理
 socket.on('rank',rows=>{ // 接收排名
@@ -3595,7 +3592,7 @@ function updatePlayer(dt) {
 
   if(forward||right) {
 
-    stopRoute();
+    if(goal||route.length)stopRoute();
 
     const dx=
       -Math.sin(az)*forward+
@@ -3619,6 +3616,7 @@ function updatePlayer(dt) {
 
   else if(route.length) {
 
+    while(route.length>1&&Math.hypot(route[0][0]-p.x,route[0][1]-p.z)<.22&&segment(p.x,p.z,...route[1]))route.shift();
     const q=route[0];
 
     const dx=q[0]-p.x;
@@ -3637,11 +3635,11 @@ function updatePlayer(dt) {
 
       const after=Math.hypot(q[0]-p.x,q[1]-p.z);
 
-      stuck=after<before-.003
+      stuck=after<before-.001
         ?Math.max(0,stuck-dt)
         :stuck+dt;
 
-      if(stuck>.8&&retry===0&&goal) {
+      if(stuck>.55&&retry===0&&goal) {
 
         plan(...goal,true);
 
@@ -3649,7 +3647,7 @@ function updatePlayer(dt) {
 
       }
 
-      if(stuck>6) {
+      if(stuck>3) {
 
         stopRoute();
 
@@ -3724,10 +3722,10 @@ function updatePlayer(dt) {
           x,z,.4
         )) {
 
-          pet.g.rotation.y=Math.atan2(
+          turn(pet.g,Math.atan2(
             x-pet.g.position.x,
             z-pet.g.position.z
-          );
+          ),dt);
 
           pet.g.position.x=x;
 
@@ -4130,6 +4128,15 @@ function draw(p) {
 
   });
 
+  // 將每秒十次的連線位置平滑顯示，並同步步伐
+  for(const a of others.values()){
+    const t=a.target,q=a.g.position;
+    const dx=t.x-q.x,dz=t.z-q.z,d=Math.hypot(dx,dz);
+    const k=d>4?1:1-Math.exp(-13*dt);
+    q.x+=dx*k;q.z+=dz*k;
+    turn(a.g,t.facing,dt);
+    pose(a,d>.045&&d<4,dt);
+  }
   // 更新NPC動畫
 
   npcs.forEach(a=>{
