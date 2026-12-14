@@ -1,0 +1,11 @@
+{
+  "dependencies": {
+    "express": "^4.22.3",
+    "socket.io": "^4.8.4"
+  },
+  "name": "zoo-multiplayer",
+  "version": "1.0.0",
+  "scripts": {
+    "start": "node server.js"
+  }
+}
