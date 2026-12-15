@@ -314,7 +314,7 @@ progress {
 #log{height:clamp(78px,15vh,155px)}#scores{min-height:54px;max-height:19vh}
 #log b{color:#116b96}#log small{display:block;color:#96600e;background:#fff6db;padding:1px 5px;border-radius:5px}
 #send{display:flex;gap:5px}#hud #msg{flex:1;min-width:0;width:0;padding:8px;border:1px solid #cfdee5;border-radius:8px;font-size:13px;margin:0}
-#hud #send button{background:#137ba6;color:white}#hud #teacher{background:#fff0ed;color:#b34232;display:block;margin-left:auto}
+#hud #send button{background:#137ba6;color:white}
 #dock,#stick{display:none}
 #playerName{overflow-wrap:anywhere}
 @media(max-width:760px),(max-height:540px),(pointer:coarse){
@@ -427,9 +427,9 @@ progress {
 <section id="info"><header><strong id="playerName"></strong><button id="reset">重新設定</button></header>
 <div id="coords"></div><button id="follow">跟隨玩家</button><button id="overview">全園視角</button></section>
 <section id="chat"><header><button id="toggle" aria-expanded="true">全園聊天室 −</button><b id="online">連線中</b></header>
-<div id="chatBody"><div role="log" id="log" aria-live="polite"></div>
+<button id="retryMP" hidden>重新連線（可能重開遊戲）</button><div id="chatBody"><div role="log" id="log" aria-live="polite"></div>
 <form id="send"><input autocomplete="off" id="msg" aria-label="聊天訊息" placeholder="輸入訊息，按 Enter 送出" maxlength="120" required><button>送出</button></form></div></section>
-<section id="board"><header>六題全對排行榜<b id="total">0 人</b></header><div id="scores"></div><button id="teacher">老師重置</button></section>
+<section id="board"><header>六題全對排行榜<b id="total">0 人</b></header><div id="scores"></div></section>
 </div>
 <!-- ==============================
      考題視窗
@@ -484,7 +484,7 @@ progress {
 
 </div>
 
-<script src="/socket.io/socket.io.js"></script>
+
 <script>
 
 (()=>{
@@ -3228,8 +3228,7 @@ function answerQuestion(i) {
     // 答對記錄
 
     s.state="ok";
-    const done=stamps.filter(t=>t.state==="ok"); // 統計答對題目
-    if(ready)socket.emit('progress',{correct:done.length,firstTry:done.filter(t=>t.tries===1).length}); // 送出累計進度
+    progressMP(s);
 
     // 空心變為實心橘色圓圈
 
@@ -3342,19 +3341,119 @@ function resetStamps() {
 // 二十八、開始遊戲
 // ==============================
 
-const multiplayer=typeof window.io==='function' && location.protocol!=='file:'; // 檢查伺服器提供的連線程式
-const socket=multiplayer?io({autoConnect:false}):{on(){},disconnect(){},connect(){}}; // 離線時仍可啟動遊戲
-if(!multiplayer){ // 清楚標記單機模式
-  $('online').textContent='單機模式'; // 顯示連線狀態
-  $('send').hidden=true; $('teacher').hidden=true; // 隱藏需要伺服器的操作
-  $('scores').textContent='多人模式才會記錄排名'; // 說明限制
-  $('log').textContent='要和同學聊天，請先在專案資料夾執行 bash Start.command，再開啟終端機顯示的網址。'; // 提示啟動方式
-  $('start').textContent='開始單機遊戲'; // 提示目前模式
-} // 完成單機設定
-socket.on('connect_error',()=>{$('online').textContent='連線失敗，正在重試'}); // 顯示失敗狀態
- // 按開始後才加入同站伺服器
-const others=new Map(); // 保存其他玩家模型
-let profile,ready=false; // 記住角色及連線狀態
+const SERVER_URL = 'https://cfchen58.synology.me:3443';
+const others=new Map();
+let profile,ready=false,started=false,lastList=0,loading=false;
+function statusMP(text){$('online').textContent=text}
+function failMP(){
+  ready=false;
+  statusMP('尚未連線');
+  $('retryMP').hidden=false;
+}
+function progressMP(spot){
+  if(!ready)return;
+  const done=stamps.filter(t=>t.state==='ok'), solved=done.length;
+  try{
+    MP.progress({solved,total:6,percent:Math.round(solved*100/6),firstTry:done.filter(t=>t.tries===1).length});
+    if(spot)MP.send({type:'STAMP_SOLVED',nickname:profile.nickname,spotTitle:spot.title,solvedCount:solved,totalCount:6});
+  }catch(e){console.warn(e);failMP()}
+}
+function sendMove(){
+  if(!active||!player)return;
+  const {x,z}=player.g.position,y=player.g.rotation.y;
+  $('coords').textContent='即時座標　X '+x.toFixed(1)+'　Z '+z.toFixed(1);
+  if(!started)return;
+  if(Date.now()-lastList>15000){if($('retryMP').hidden)failMP();return}
+  try{MP.move(x,z,z,Math.atan2(Math.sin(y),Math.cos(y)))}catch(e){failMP()}
+}
+setInterval(sendMove,100);
+const looks=new Map();
+function receivePlayers(data){
+  if(!active||!data||typeof data!=='object')return;
+  const raw=data.players??data;
+  const list=Array.isArray(raw)?raw:Object.entries(raw).map(([id,p])=>({id,...p}));
+  if(!list.length)return;
+  const mine=[MP.id,MP.socketId,MP.myId,MP.playerId].filter(v=>typeof v==='string'||typeof v==='number').map(String);
+  const ids=new Set();
+  let valid=0;
+  for(const p of list){
+    if(!p)continue;
+    const id=String(p.id??p.socketId??p.playerId??'');
+    if(!id)continue;
+    valid++;
+    const x=Number(p.x),z=Number(p.z===0&&p.y?p.y:p.z??p.y),name=String(p.name||p.nickname||'同學').slice(0,32);
+    if(mine.includes(id)||(!mine.length&&name===profile.nickname&&Math.hypot(x-player.g.position.x,z-player.g.position.z)<1.5))continue;
+    if(!Number.isFinite(x)||!Number.isFinite(z))continue;
+    ids.add(id);
+    let a=others.get(id);
+    if(!a){
+      const config=looks.get(id)||p;
+      const color=(v,f)=>/^#[0-9a-f]{6}$/i.test(v)?parseInt(v.slice(1),16):f;
+      a=makeActor(x,z,{shirt:color(config.shirtColor,0xff8555),hair:color(config.hairColor,0x483126),hat:!!config.hasHat,bag:!!config.hasBackpack});
+      a.label=tag(name,'#b44522',3.6);
+      a.label.position.set(0,2.95,0);
+      a.g.add(a.label);
+      others.set(id,a);
+    }
+    const angle=Number(p.ry??p.facing??p.rotationY);
+    a.target={x,z,facing:Number.isFinite(angle)?angle:0};
+  }
+  if(!valid)return;
+  for(const [id,a] of others)if(!ids.has(id)){removePeer(a);others.delete(id);looks.delete(id)}
+  lastList=Date.now();
+  statusMP('全班連線 · '+valid+' 人');
+  $('retryMP').hidden=true;
+  if(!ready){
+    ready=true;
+    line('','已收到全班玩家名單');
+    MP.send({type:'APPEARANCE_UPDATE',config:{...profile,x:player.g.position.x,z:player.g.position.z}});
+    progressMP();
+  }
+}
+function beginClass(){
+  if(loading||!active)return;
+  if(started){location.reload();return}
+  statusMP('連線中…');
+  $('retryMP').hidden=true;
+  if(typeof MP==='undefined'){
+    loading=true;
+    const script=document.createElement('script');
+    script.src=SERVER_URL+'/mp.js';
+    script.onload=()=>{loading=false;if(typeof MP==='undefined')failMP();else beginClass()};
+    script.onerror=()=>{loading=false;script.remove();failMP();line('','無法載入老師的 mp.js，請檢查網路或主機後重試。')};
+    document.head.appendChild(script);
+    setTimeout(()=>{if(loading){failMP();line('','主機尚未回應，請稍候或重新整理。')}},12000);
+    return;
+  }
+  try{
+    started=true;lastList=Date.now();
+    MP.connect(SERVER_URL,profile);
+    MP.on('players',receivePlayers);
+    MP.on('chat',m=>{if(m)line(String(m.name||m.nickname||'同學'),String(m.text??m.message??m).slice(0,500))});
+    MP.onMessage(packet=>{
+      if(!packet)return;
+      const d=packet.data||packet,id=String(packet.from??packet.id??packet.senderId??'');
+      if(d.type==='APPEARANCE_UPDATE'&&id&&d.config&&looks.size<500)looks.set(id,d.config);
+      if(d.type==='STAMP_SOLVED')line('',String(d.nickname||'同學')+' 完成「'+String(d.spotTitle||'集章')+'」 '+d.solvedCount+'/'+d.totalCount);
+    });
+    MP.on('rank',data=>{
+      const rows=data?.rank??data?.rows??data;
+      if(!Array.isArray(rows))return;
+      $('total').textContent=rows.length+' 人';
+      $('scores').textContent=rows.map((r,i)=>(r.place||i+1)+'. '+(r.nickname||r.name||'同學')+(Number.isFinite(r.elapsedMs)?' · '+(r.elapsedMs/1000).toFixed(2)+' 秒':'')).join('\n')||'尚無人完成';
+    });
+    MP.on('disconnect',failMP);
+    MP.on('connect',()=>{lastList=Date.now();sendMove()});
+    sendMove();
+  }catch(e){console.warn(e);failMP();line('','連線初始化失敗，請重新整理。')}
+}
+$('retryMP').onclick=()=>{if(loading||started)location.reload();else beginClass()};
+$('scores').textContent='等待共用主機提供排名';
+function removePeer(a){ // 清除離線角色
+  scene.remove(a.g); // 自場景移除
+  a.label.material.map.dispose(); // 釋放名牌貼圖
+  a.label.material.dispose(); // 釋放名牌材質
+} // 結束移除
 function line(name,message){ // 加入一行純文字
   const log=$('log'),row=document.createElement(name?'div':'small'); // 分開通知與發言
   if(name){const b=document.createElement('b');b.textContent=name+'　';row.append(b)} // 安全顯示暱稱
@@ -3365,8 +3464,6 @@ function line(name,message){ // 加入一行純文字
   log.scrollTop=log.scrollHeight; // 自動捲到最新訊息
   if($('chatBody').hidden)$('toggle').textContent='全園聊天室 • 新訊息'; // 提醒未讀
 } // 結束顯示
-socket.on('notice',text=>line('',text)); // 入園通知
-socket.on('chat',m=>line(m.nickname,m.message)); // 接收所有發言
 $('toggle').onclick=()=>{ // 切換聊天室
   const hidden=$('chatBody').hidden=!$('chatBody').hidden; // 收合或展開
   $('toggle').textContent=hidden?'全園聊天室 ＋':'全園聊天室 −'; // 顯示狀態
@@ -3379,63 +3476,8 @@ $('send').onsubmit=e=>{ // 按鈕與回車共用
   const field=$('msg'),message=field.value.trim(); // 讀取文字
   if(!message)return; // 忽略空白
   if(!ready)return line('','尚未連線，請稍候'); // 不傳離線訊息
-  field.value='';field.focus(); // 準備繼續輸入
-  socket.timeout(5000).emit('chat',{message},(err,res)=>{ // 等待伺服器回覆
-    if(err||!res?.ok){line('','傳送未確認，請稍候再試');if(!field.value)field.value=message} // 保留失敗訊息
-  }); // 完成送出
-}; // 結束輸入處理
-socket.on('connect',()=>{ // 建立或恢復連線
-  socket.emit('join',profile,({ok})=>{ // 送出名稱與角色
-    ready=ok; // 確認加入成功
-    $('online').textContent=ok?'已連線':'加入失敗，請重新設定暱稱'; // 顯示連線結果
-    if(ok) resetStamps(); // 新連線重新開始計時
-  }); // 結束確認
-}); // 結束連線處理
-function removePeer(a){ // 清除離線角色
-  scene.remove(a.g); // 自場景移除
-  a.label.material.map.dispose(); // 釋放名牌貼圖
-  a.label.material.dispose(); // 釋放名牌材質
-} // 結束移除
-socket.on('disconnect',()=>{ // 處理斷線
-  ready=false; // 暫停送出資料
-  others.forEach(removePeer); // 移除遠端模型
-  others.clear(); // 清空名單
-  $('online').textContent='已離線，重連後重新計時與集章'; // 通知玩家
-}); // 結束斷線處理
-setInterval(()=>{ // 定期回報
-  if(!ready||!active)return; // 等待加入
-  const {x,z}=player.g.position,y=player.g.rotation.y; // 讀取本機座標
-  $('coords').textContent='即時座標　X '+x.toFixed(1)+'　Z '+z.toFixed(1); // 更新座標
-  socket.volatile.emit('move',{x,z,facing:Math.atan2(Math.sin(y),Math.cos(y))}); // 正規化面向
-},100); // 每秒十次
-socket.on('players',list=>{ // 接收位置
-  if(!ready)return; // 略過尚未加入者
-  $('online').textContent='連線中 · '+list.length+' 人在線'; // 顯示人數
-  const ids=new Set(list.map(p=>p.id)); // 建立在線名單
-  for(const [id,a] of others)if(!ids.has(id)){removePeer(a);others.delete(id)} // 清理離線角色
-  for(const p of list){ // 同步其他玩家
-    if(p.id===socket.id)continue; // 跳過自己
-    let a=others.get(p.id); // 找出模型
-    if(!a){ // 首次看到玩家
-      a=makeActor(p.x,p.z,{shirt:0xff8555,hair:0x483126,hat:!!(p.character&1),bag:!!(p.character&2)}); // 用橘衣辨識隊友
-      a.label=tag(p.nickname,'#b44522',3.6); // 製作名牌
-      a.label.position.set(0,2.95,0); // 放在頭上
-      a.g.add(a.label); // 掛上名牌
-      others.set(p.id,a); // 保存模型
-    } // 完成建立
-    a.target=p; // 收到座標後由每幀動畫平滑跟進
-  } // 完成更新
-}); // 結束位置處理
-socket.on('rank',rows=>{ // 接收排名
-  $('total').textContent=rows.length+' 人'; // 更新完賽人數
-  $('scores').textContent=rows.map(r=>r.place+'. '+r.nickname+' · '+(r.elapsedMs/1000).toFixed(2)+' 秒 · 首答對 '+r.firstTry+' 題').join('\n')||'尚無人完成'; // 安全顯示文字
-}); // 結束排名處理
-socket.on('reset',()=>{resetStamps();stopRoute();$('status').textContent='新一局開始！'}); // 同步新局
-$('teacher').onclick=()=>{ // 老師操作
-  const key=prompt('請輸入老師密碼，將清空所有人的成績'); // 只在操作時輸入
-  if(key&&ready)socket.emit('reset',{key},({ok})=>{if(!ok)alert('密碼錯誤或未設定')}); // 驗證結果
-}; // 結束老師操作
-
+  try{MP.chat(message);field.value='';field.focus()}catch(e){failMP();line('','訊息尚未送出')}
+};
 function startGame(e) {
 
   e.preventDefault();
@@ -3535,9 +3577,9 @@ function startGame(e) {
 
   trail=[player.g.position.clone()];
 
-  profile={nickname:name,character:Number(opt.hat)+2*Number(opt.bag)}; // 用帽子與背包組合編號
-  socket.connect(); // 加入連線
+  profile={name,nickname:name,shirtColor:$('shirt').value,hairColor:$('hair').value,hasHat:opt.hat,hasBackpack:opt.bag,hasPet:!!pet,x,y:z,z,ry:player.g.rotation.y};
   active=follow=true;
+  beginClass();
 
   stopRoute();
 
@@ -3974,19 +4016,7 @@ function controls(canvas) {
 
   $("reset").onclick=()=>{
     $("log").replaceChildren(); $("msg").value=""; // 清除前一位使用者的聊天紀錄
-    socket.disconnect(); // 離開本局
-
-    active=false;
-
-    keys.clear();
-
-    stopRoute();
-
-    resetStamps();
-
-    $("menu").hidden=false;
-
-    $("hud").hidden=true;
+    location.reload();
 
   };
 
@@ -4086,7 +4116,7 @@ function setup(p) {
     $("start").disabled=false;
 
     $("loadStatus").textContent=
-      multiplayer?"園區已載入，請開始遊戲！":"單機預覽可遊玩六站。多人聊天請用 Start.command 啟動。";
+      "開始後會將暱稱、角色、位置與進度傳給班級主機。聊天內容全班可見。";
 
   }catch(e) {
 
